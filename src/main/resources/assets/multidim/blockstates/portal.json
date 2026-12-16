@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=x": { "model": "multidim:block/portal_ns" },
+    "axis=z": { "model": "multidim:block/portal_ew" }
+  }
+}

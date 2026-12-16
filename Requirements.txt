@@ -1,0 +1,35 @@
+Multidim - NeoForge 1.21.1 mod
+
+GOAL
+Chain every dimension into one linear progression. Each modded dimension can only be
+reached from the previous one, using materials gathered in the previous one.
+
+ORDER
+- Overworld -> Nether -> End : vanilla, unchanged (classic nether portal / end portal).
+- End -> all other (modded) dimensions, in a random order fixed at world creation (per world).
+- Linear, no loop: the last dimension's portal leads nowhere.
+- Adapts to whatever mods are installed (no hardcoded mod list).
+
+REQUIREMENTS TO REACH THE NEXT DIMENSION (all gathered in the current dimension)
+- Creature drop: common boss loot, or if the dimension has no boss, a drop of 3% or less from a regular mob.
+- Rare lootable: item found in ~3% (or less) of chests or similar lootable containers.
+- Key = crafted from the creature drop + the rare lootable.
+  - Key texture is tinted with the dominant color of each of the 2 ingredients.
+  - Works like flint and steel: used on the frame to light the portal.
+- Frame block: one breakable and collectible block type from the current dimension.
+  - Portal frame built like a nether portal (rectangle outline).
+
+PORTAL
+- Two-way: the same portal pair links dimension N and N+1, used to go back too.
+
+DISABLING OTHER ACCESS
+- Any other way into a chained modded dimension (the one provided by the origin mod:
+  its own portal, item, ritual...) is disabled.
+- Vanilla Nether and End access are kept as-is.
+
+AUTO-DETECTION (with config/datapack override for every value)
+- Chained dimensions: all registered dimensions except overworld/nether/end (+ config blacklist).
+- Mobs: from the dimension's biome spawn lists.
+- Boss: c:bosses entity tag.
+- Rare lootable: loot tables of the dimension's mod namespace.
+- Frame block: naturally generated blocks from the dimension's mod namespace.

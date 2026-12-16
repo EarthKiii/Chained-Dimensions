@@ -18,7 +18,7 @@ Multidim has no list of supported mods. It reads each dimension's creatures, loo
 
 ## Compatibility
 
-- **Immersive Portals:** works alongside it. Its see-through portals keep working everywhere outside the chain. Any of them leading into a chained dimension (made with commands, datapacks or Dimension Stack) won't let anything through, so Multidim's portals stay the only way in.
+- **Immersive Portals:** Multidim's own portals become see-through. You can look into the next dimension through the frame and walk across with no loading screen. Lighting a frame builds its twin on the other side right away, at the same size, so the view lines up. Breaking either frame turns the other one back into a normal portal. Its own see-through portals keep working everywhere outside the chain. Any of them leading into a chained dimension (made with commands, datapacks or Dimension Stack) won't let anything through, so Multidim's portals stay the only way in.
 
 ## Configuration
 
@@ -33,6 +33,7 @@ Multidim has no list of supported mods. It reads each dimension's creatures, loo
 | `extraSealedPortals` | empty | More portal blocks or entities to seal. |
 | `rareChance` | 0.03 | How rare an item must be to count as rare loot or a rare drop. |
 | `fixedMaterials` | false | Always use the first candidate instead of a seeded draw. |
+| `seeThroughPortals` | true | With Immersive Portals installed, make chain portals see-through. |
 | `creativeBypass` | true | Let players in creative or spectator mode enter chained dimensions with commands (`/tp`, `/execute in`). |
 | `giveGuideOnJoin` | true | Give each player an Atlas on their first join. |
 

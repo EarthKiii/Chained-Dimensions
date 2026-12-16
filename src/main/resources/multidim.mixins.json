@@ -9,7 +9,8 @@
     "ServerAdvancementManagerAccessor",
     "ServerAdvancementManagerMixin",
     "ImmersivePortalMixin",
-    "ServerPlayerMixin"
+    "ServerPlayerMixin",
+    "ServerLevelEntityCallbacksMixin"
   ],
   "injectors": {
     "defaultRequire": 1

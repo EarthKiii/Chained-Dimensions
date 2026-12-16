@@ -36,6 +36,11 @@ repositories {
         url = 'https://maven.terraformersmc.com/releases'
         content { includeGroup 'dev.emi' }
     }
+    // Immersive Portals (see-through portals): compiled against, never bundled, optional at runtime.
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
 }
 
 base {
@@ -130,6 +135,7 @@ configurations {
 dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
+    compileOnly "maven.modrinth:immersive-portals-neoforge:${immersive_portals_version}"
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"

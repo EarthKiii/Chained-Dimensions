@@ -28,6 +28,11 @@ public class PortalBlockEntity extends BlockEntity {
     private ResourceKey<Level> destination;
     @Nullable
     private ResourceLocation creatureItem, lootItem;
+    /**
+     * Non-zero: covered by Immersive Portals portals carrying this link id (they draw the view and move entities, this
+     * block only frames it). Portals with another id are left over from an older link and get removed.
+     */
+    private long seeThrough;
 
     public PortalBlockEntity(BlockPos pos, BlockState state) {
         super(ModRegistries.PORTAL_BE.get(), pos, state);
@@ -56,6 +61,22 @@ public class PortalBlockEntity extends BlockEntity {
         return lootItem;
     }
 
+    public boolean isSeeThrough() {
+        return seeThrough != 0;
+    }
+
+    /** The id of the see-through link, 0 for none. */
+    public long seeThroughId() {
+        return seeThrough;
+    }
+
+    public void setSeeThrough(long seeThrough) {
+        if (this.seeThrough == seeThrough) return;
+        this.seeThrough = seeThrough;
+        setChanged();
+        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
     public void setLink(ResourceKey<Level> link, ResourceKey<Level> destination, @Nullable ResourceLocation creatureItem, @Nullable ResourceLocation lootItem) {
         this.link = link;
         this.destination = destination;
@@ -71,6 +92,7 @@ public class PortalBlockEntity extends BlockEntity {
         if (destination != null) tag.putString("destination", destination.location().toString());
         if (creatureItem != null) tag.putString("creature_item", creatureItem.toString());
         if (lootItem != null) tag.putString("loot_item", lootItem.toString());
+        if (seeThrough != 0) tag.putLong("see_through", seeThrough);
     }
 
     @Override
@@ -82,6 +104,7 @@ public class PortalBlockEntity extends BlockEntity {
         destination = dest == null ? null : ResourceKey.create(Registries.DIMENSION, dest);
         creatureItem = read(tag, "creature_item");
         lootItem = read(tag, "loot_item");
+        seeThrough = tag.getLong("see_through");
     }
 
     @Nullable

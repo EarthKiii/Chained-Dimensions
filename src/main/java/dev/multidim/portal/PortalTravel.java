@@ -1,6 +1,5 @@
 package dev.multidim.portal;
 
-import dev.multidim.Multidim;
 import dev.multidim.chain.Chain;
 import dev.multidim.event.AccessGuard;
 import dev.multidim.registry.ModRegistries;
@@ -60,10 +59,12 @@ public final class PortalTravel {
 
         // The portal on the other side: same key, leading back here.
         Optional<BlockPos> existing = findPortal(target, approx, link, here, border);
-        BlockPos portalPos = existing.orElseGet(() -> createPortal(target, approx, axis, frame, link, here));
-        if (portalPos == null) {
-            Multidim.LOGGER.error("Could not find or build a portal in {}", targetKey.location());
-            return null;
+        BlockPos portalPos = existing.orElseGet(() -> createPortal(target, approx, axis, 2, 3, frame, link, here).bottomLeft());
+
+        // A portal lit before Immersive Portals was installed: make the pair see-through if both openings match.
+        if (SeeThrough.enabled() && from.getBlockEntity(pos) instanceof PortalBlockEntity source && !source.isSeeThrough()) {
+            Optional<FrameShape> a = FrameShape.ofPortal(from, pos), b = FrameShape.ofPortal(target, portalPos);
+            if (a.isPresent() && b.isPresent() && a.get().sameSize(b.get())) SeeThrough.link(from, a.get(), target, b.get());
         }
 
         AccessGuard.authorize(entity);
@@ -82,6 +83,30 @@ public final class PortalTravel {
         while (level.getBlockState(p).is(ModRegistries.PORTAL.get()) && p.getY() > level.getMinBuildHeight()) p = p.below();
         Block block = level.getBlockState(p).getBlock();
         return block == Blocks.AIR ? Blocks.OBSIDIAN : block;
+    }
+
+    /**
+     * Makes a portal that was just lit see-through (when Immersive Portals is installed): finds its twin on the other
+     * side, or builds one of the same size, and joins the two openings.
+     */
+    public static void linkSeeThrough(ServerLevel from, FrameShape shape) {
+        if (!SeeThrough.enabled() || !(from.getBlockEntity(shape.bottomLeft()) instanceof PortalBlockEntity be) || be.link() == null) return;
+        ResourceKey<Level> link = be.link(), here = from.dimension();
+        ResourceKey<Level> targetKey = be.destination(here);
+        if (targetKey == null || targetKey.equals(here)) return;
+        ServerLevel target = from.getServer().getLevel(targetKey);
+        if (target == null) return;
+
+        WorldBorder border = target.getWorldBorder();
+        double scale = DimensionType.getTeleportationScale(from.dimensionType(), target.dimensionType());
+        Vec3 c = shape.center();
+        BlockPos approx = border.clampToBounds(c.x * scale, Mth.clamp(c.y, target.getMinBuildHeight() + 2, topY(target)), c.z * scale);
+
+        FrameShape other = findPortal(target, approx, link, here, border)
+                .flatMap(p -> FrameShape.ofPortal(target, p))
+                .filter(shape::sameSize)
+                .orElseGet(() -> createPortal(target, approx, shape.axis(), shape.width(), shape.height(), frameBelow(from, shape.bottomLeft()), link, here));
+        SeeThrough.link(from, shape, target, other);
     }
 
     private static Optional<BlockPos> findPortal(ServerLevel level, BlockPos approx, ResourceKey<Level> link, ResourceKey<Level> back, WorldBorder border) {
@@ -110,8 +135,8 @@ public final class PortalTravel {
                 : new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + half);
     }
 
-    /** Builds a 2x3 portal in a frame of {@code frame}, on open ground near {@code approx} or on a platform. */
-    private static BlockPos createPortal(ServerLevel level, BlockPos approx, Direction.Axis axis, Block frame, ResourceKey<Level> link, ResourceKey<Level> back) {
+    /** Builds a portal of the given opening size in a frame of {@code frame}, on open ground near {@code approx} or on a platform. */
+    private static FrameShape createPortal(ServerLevel level, BlockPos approx, Direction.Axis axis, int width, int height, Block frame, ResourceKey<Level> link, ResourceKey<Level> back) {
         Direction right = FrameShape.rightOf(axis);
         Direction side = right.getClockWise();
         WorldBorder border = level.getWorldBorder();
@@ -124,7 +149,7 @@ public final class PortalTravel {
             int x = approx.getX() + o[0], z = approx.getZ() + o[1];
             for (int y = top; y >= bottom; y--) {
                 BlockPos candidate = new BlockPos(x, y, z);
-                if (border.isWithinBounds(candidate) && fits(level, candidate, right, side)) {
+                if (border.isWithinBounds(candidate) && fits(level, candidate, right, side, width, height)) {
                     base = candidate;
                     break search;
                 }
@@ -135,38 +160,39 @@ public final class PortalTravel {
         if (base == null) {
             // Nowhere natural: carve a space and stand the portal on a small platform.
             base = new BlockPos(approx.getX(), Mth.clamp(approx.getY(), bottom + 1, top), approx.getZ());
-            for (int i = -1; i <= 2; i++) {
+            for (int i = -1; i <= width; i++) {
                 for (int d = -1; d <= 1; d++) {
                     BlockPos column = base.relative(right, i).relative(side, d);
                     level.setBlockAndUpdate(column.below(), frameState);
-                    for (int h = 0; h <= 3; h++) level.setBlockAndUpdate(column.above(h), Blocks.AIR.defaultBlockState());
+                    for (int h = 0; h <= height; h++) level.setBlockAndUpdate(column.above(h), Blocks.AIR.defaultBlockState());
                 }
             }
         }
 
-        for (int i = -1; i <= 2; i++) {
+        for (int i = -1; i <= width; i++) {
             level.setBlockAndUpdate(base.relative(right, i).below(), frameState);
-            level.setBlockAndUpdate(base.relative(right, i).above(3), frameState);
+            level.setBlockAndUpdate(base.relative(right, i).above(height), frameState);
         }
-        for (int h = 0; h <= 2; h++) {
+        for (int h = 0; h < height; h++) {
             level.setBlockAndUpdate(base.relative(right, -1).above(h), frameState);
-            level.setBlockAndUpdate(base.relative(right, 2).above(h), frameState);
+            level.setBlockAndUpdate(base.relative(right, width).above(h), frameState);
         }
-        new FrameShape(axis, base, 2, 3).fill(level, link, back);
-        return base;
+        FrameShape shape = new FrameShape(axis, base, width, height);
+        shape.fill(level, link, back);
+        return shape;
     }
 
     /** Solid ground under the bottom frame row, room for the whole frame, and space to step out on both sides. */
-    private static boolean fits(ServerLevel level, BlockPos base, Direction right, Direction side) {
+    private static boolean fits(ServerLevel level, BlockPos base, Direction right, Direction side, int width, int height) {
         if (!isOpen(level, base) || !level.getBlockState(base.below()).isFaceSturdy(level, base.below(), Direction.UP)) return false;
-        for (int i = -1; i <= 2; i++) {
+        for (int i = -1; i <= width; i++) {
             BlockPos floor = base.relative(right, i).below();
             if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) return false;
-            for (int h = 0; h <= 3; h++) {
+            for (int h = 0; h <= height; h++) {
                 if (!isOpen(level, base.relative(right, i).above(h))) return false;
             }
         }
-        for (int i = 0; i <= 1; i++) {
+        for (int i = 0; i < width; i++) {
             for (int d : new int[]{-1, 1}) {
                 BlockPos front = base.relative(right, i).relative(side, d);
                 if (!isOpen(level, front) || !isOpen(level, front.above())) return false;

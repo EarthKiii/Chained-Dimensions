@@ -7,6 +7,10 @@ import dev.multidim.item.KeyData;
 import dev.multidim.item.KeyItem;
 import dev.multidim.portal.FrameShape;
 import dev.multidim.portal.PortalBlock;
+import dev.multidim.portal.PortalBlockEntity;
+import dev.multidim.portal.PortalTravel;
+import dev.multidim.portal.SeeThrough;
+import net.minecraft.world.entity.Entity;
 import dev.multidim.portal.SealedPortals;
 import dev.multidim.profile.DimensionProfile;
 import dev.multidim.registry.ModRegistries;
@@ -25,11 +29,13 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -202,6 +208,10 @@ public final class MultidimGameTests {
     /** Arriving in a dimension records it (through the vanilla dimension-change triggers). */
     @GameTest(template = EMPTY)
     public static void arrivalIsRecorded(GameTestHelper helper) {
+        if (SeeThrough.present()) { // Immersive Portals sends its own packets on the trip, which a test player can't take
+            helper.succeed();
+            return;
+        }
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         if (nether == null) throw new GameTestAssertException("no Nether");
@@ -210,6 +220,73 @@ public final class MultidimGameTests {
         check(helper, PlayerProgress.visited(player).contains(Level.NETHER.location()), "arriving in the Nether was not recorded");
         player.discard();
         helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ see-through (Immersive Portals)
+
+    /**
+     * With Immersive Portals installed: lighting builds a same-size twin on the other side and covers both openings
+     * with see-through portals; lighting again replaces them (left-overs over there are dropped once loaded); breaking
+     * one frame removes them all and leaves the other side a normal portal. Passes trivially without the mod.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void seeThroughPairLinksAndUnlinks(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!SeeThrough.enabled()) {
+            helper.succeed();
+            return;
+        }
+        ServerLevel here = helper.getLevel();
+        ServerLevel nether = here.getServer().getLevel(Level.NETHER);
+        if (nether == null) throw new GameTestAssertException("no Nether");
+        Block frameBlock = endFrame(helper);
+        frame(helper, frameBlock, Direction.Axis.X, 3, 4, true);
+        FrameShape shape = find(helper, OPENING, frameBlock).orElseThrow(() -> new GameTestAssertException("frame not found"));
+        shape.fill(here, Level.END, Level.NETHER);
+        PortalTravel.linkSeeThrough(here, shape);
+        check(helper, seeThroughFaces(here, shape).size() == 2, "expected 2 see-through faces here");
+
+        // Again: the faces here are replaced; any over there that can't be reached yet are now left-overs.
+        PortalTravel.linkSeeThrough(here, shape);
+        List<Entity> faces = seeThroughFaces(here, shape);
+        check(helper, faces.size() == 2, "expected 2 see-through faces here after lighting again, found " + faces.size());
+        check(helper, faces.stream().allMatch(SeeThrough::isCurrent), "the faces here don't match their opening");
+        check(helper, allSeeThrough(here, shape, true), "the portal blocks here are not marked see-through");
+
+        Vec3 dest = (Vec3) faces.get(0).getClass().getMethod("getDestPos").invoke(faces.get(0));
+        FrameShape twin = FrameShape.ofPortal(nether, BlockPos.containing(dest))
+                .orElseThrow(() -> new GameTestAssertException("no portal at the other side " + dest));
+        check(helper, twin.sameSize(shape), "the twin is " + twin + ", not the same size as " + shape);
+        check(helper, allSeeThrough(nether, twin, true), "the twin's blocks are not marked see-through");
+
+        ChunkPos twinChunk = new ChunkPos(twin.bottomLeft());
+        // Keep the twin's chunk loaded so its entities come into play, as a player going there would (a full chunk is
+        // enough; forcing it would wait for the ring around it to generate).
+        nether.getChunkSource().addRegionTicket(TicketType.FORCED, twinChunk, 0, twinChunk);
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    List<Entity> stay = seeThroughFaces(here, shape);
+                    check(helper, stay.size() == 2 && stay.stream().allMatch(SeeThrough::isCurrent), "the faces here didn't last: " + stay.size());
+                    List<Entity> there = seeThroughFaces(nether, twin);
+                    check(helper, there.size() == 2 && there.stream().allMatch(SeeThrough::isCurrent),
+                            "expected the 2 current faces in the Nether, found " + there.size());
+                })
+                .thenExecute(() -> helper.setBlock(OPENING.west().above(), Blocks.AIR)) // break the frame: the portal here collapses
+                .thenWaitUntil(() -> {
+                    check(helper, seeThroughFaces(here, shape).isEmpty(), "see-through faces left here");
+                    check(helper, seeThroughFaces(nether, twin).isEmpty(), "see-through faces left in the Nether");
+                    check(helper, FrameShape.ofPortal(nether, twin.bottomLeft()).isPresent(), "the twin should stay lit");
+                    check(helper, allSeeThrough(nether, twin, false), "the twin should be a normal portal again");
+                })
+                .thenExecute(() -> nether.getChunkSource().removeRegionTicket(TicketType.FORCED, twinChunk, 0, twinChunk))
+                .thenSucceed();
+    }
+
+    private static List<Entity> seeThroughFaces(ServerLevel level, FrameShape shape) {
+        return level.getEntities((Entity) null, shape.plane().inflate(1), e -> e.isAlive() && e.getTags().contains("multidim_portal"));
+    }
+
+    private static boolean allSeeThrough(ServerLevel level, FrameShape shape, boolean expected) {
+        return shape.positions().stream().allMatch(p -> level.getBlockEntity(p) instanceof PortalBlockEntity be && be.isSeeThrough() == expected);
     }
 
     // ------------------------------------------------------------------ helpers

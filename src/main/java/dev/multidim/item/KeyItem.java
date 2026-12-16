@@ -3,6 +3,8 @@ package dev.multidim.item;
 import dev.multidim.Config;
 import dev.multidim.chain.Chain;
 import dev.multidim.portal.FrameShape;
+import dev.multidim.portal.PortalTravel;
+import net.minecraft.server.level.ServerLevel;
 import dev.multidim.profile.DimensionProfile;
 import dev.multidim.registry.ModRegistries;
 import java.util.List;
@@ -75,6 +77,7 @@ public class KeyItem extends Item {
         // Leads to the key's destination, or back to its own dimension when lit at the destination.
         ResourceKey<Level> destination = here.equals(next.get()) ? source : next.get();
         shape.get().fill(level, source, destination);
+        PortalTravel.linkSeeThrough((ServerLevel) level, shape.get()); // with Immersive Portals: see-through
         level.playSound(null, inside, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, 0.8F);
         level.playSound(null, inside, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
         reveal(stack); // this key's holder has now seen where it goes

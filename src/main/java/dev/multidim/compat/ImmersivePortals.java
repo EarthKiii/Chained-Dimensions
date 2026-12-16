@@ -4,6 +4,8 @@ import dev.multidim.Multidim;
 import dev.multidim.chain.Chain;
 import dev.multidim.guide.KnownChain;
 import dev.multidim.item.KeyItem;
+import dev.multidim.portal.PortalBlockEntity;
+import dev.multidim.portal.SeeThrough;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -36,7 +38,16 @@ public final class ImmersivePortals {
      * are always fine; portals into a chained dimension are refused, like every portal that is not the chain's own.
      */
     public static boolean mayCross(Entity portal, @Nullable ResourceKey<Level> to, Entity traveller) {
-        if (to == null || to.equals(portal.level().dimension()) || !isGated(to, portal.level().isClientSide())) return true;
+        Level level = portal.level();
+        // A chain portal made see-through. The server knows its portals by their tags; one left over from a broken
+        // link is removed. Tags don't reach the client, which goes by the opening the portal sits in.
+        if (!level.isClientSide() && portal.getTags().contains(SeeThrough.TAG)) {
+            if (SeeThrough.isCurrent(portal)) return true;
+            SeeThrough.discardLater(portal);
+            return false;
+        }
+        if (level.isClientSide() && level.getBlockEntity(portal.blockPosition()) instanceof PortalBlockEntity be && be.isSeeThrough()) return true;
+        if (to == null || to.equals(level.dimension()) || !isGated(to, level.isClientSide())) return true;
         if (traveller instanceof ServerPlayer player) {
             long now = player.serverLevel().getGameTime();
             Long last = LAST_MESSAGE.get(player);

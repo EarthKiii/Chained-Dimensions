@@ -35,6 +35,7 @@ public class PortalRenderer implements BlockEntityRenderer<PortalBlockEntity> {
     public void render(PortalBlockEntity be, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
         BlockState state = be.getBlockState();
         if (!state.hasProperty(PortalBlock.AXIS) || be.getLevel() == null) return;
+        if (dev.multidim.portal.SeeThrough.isActive(be)) return; // Immersive Portals draws the other side here
         Direction.Axis axis = state.getValue(PortalBlock.AXIS);
 
         int[] colors = dev.multidim.portal.PortalColors.of(be);

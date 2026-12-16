@@ -50,6 +50,11 @@ public final class Config {
                     "If false, each dimension (its name, and the way onward from it) is revealed once the player has been there.")
             .define("revealChain", false);
 
+    public static final ModConfigSpec.BooleanValue SEE_THROUGH_PORTALS = BUILDER
+            .comment("With Immersive Portals installed: chain portals are see-through and crossed seamlessly.",
+                    "Lighting one builds its twin on the other side right away, the same size, so the view lines up.")
+            .define("seeThroughPortals", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {}

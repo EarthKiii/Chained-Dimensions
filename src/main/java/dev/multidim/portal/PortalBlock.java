@@ -72,6 +72,15 @@ public class PortalBlock extends Block implements EntityBlock, Portal {
         return new PortalBlockEntity(pos, state);
     }
 
+    /** A see-through portal going away takes its Immersive Portals portals with it (on both sides). */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (level instanceof ServerLevel server && !newState.is(this) && level.getBlockEntity(pos) instanceof PortalBlockEntity be && be.isSeeThrough()) {
+            SeeThrough.unlink(server, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
     /** Collapses when a neighbour in the portal's plane is neither portal nor frame. */
     @Override
     protected BlockState updateShape(BlockState state, Direction facing, BlockState facingState, LevelAccessor level, BlockPos pos, BlockPos facingPos) {
@@ -94,6 +103,8 @@ public class PortalBlock extends Block implements EntityBlock, Portal {
 
     @Override
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+        // A see-through portal: Immersive Portals carries entities across.
+        if (level.getBlockEntity(pos) instanceof PortalBlockEntity be && SeeThrough.isActive(be)) return;
         if (entity.canUsePortal(false)) entity.setAsInsidePortal(this, pos);
     }
 

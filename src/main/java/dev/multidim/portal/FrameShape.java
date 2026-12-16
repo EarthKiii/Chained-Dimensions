@@ -4,7 +4,11 @@ import dev.multidim.chain.Chain;
 import dev.multidim.profile.DimensionProfile;
 import dev.multidim.registry.ModRegistries;
 import net.minecraft.resources.ResourceLocation;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -71,6 +75,50 @@ public record FrameShape(Direction.Axis axis, BlockPos bottomLeft, int width, in
             if (!isFrame.test(level.getBlockState(top.relative(right, i)))) return Optional.empty();
         }
         return Optional.of(new FrameShape(axis, bottomLeft, width, height));
+    }
+
+    /** The opening of the lit portal that {@code anyPortalBlock} belongs to (its connected portal blocks). */
+    public static Optional<FrameShape> ofPortal(LevelAccessor level, BlockPos anyPortalBlock) {
+        BlockState state = level.getBlockState(anyPortalBlock);
+        if (!state.is(ModRegistries.PORTAL.get())) return Optional.empty();
+        Direction.Axis axis = state.getValue(PortalBlock.AXIS);
+        Direction right = rightOf(axis), left = right.getOpposite();
+        Predicate<BlockPos> portal = q -> level.getBlockState(q).is(ModRegistries.PORTAL.get());
+        BlockPos p = anyPortalBlock;
+        for (int i = 0; i < MAX_SIZE && portal.test(p.below()); i++) p = p.below();
+        for (int i = 0; i < MAX_SIZE && portal.test(p.relative(left)); i++) p = p.relative(left);
+        int width = 1, height = 1;
+        while (width < MAX_SIZE && portal.test(p.relative(right, width))) width++;
+        while (height < MAX_SIZE && portal.test(p.above(height))) height++;
+        return Optional.of(new FrameShape(axis, p, width, height));
+    }
+
+    /** Every block of the opening. */
+    public List<BlockPos> positions() {
+        Direction right = rightOf(axis);
+        List<BlockPos> list = new ArrayList<>(width * height);
+        for (int h = 0; h < height; h++) {
+            for (int w = 0; w < width; w++) list.add(bottomLeft.above(h).relative(right, w));
+        }
+        return list;
+    }
+
+    /** Centre of the opening, in the middle of the portal blocks' thickness (where the portal is drawn). */
+    public Vec3 center() {
+        return axis == Direction.Axis.X
+                ? new Vec3(bottomLeft.getX() + width / 2.0, bottomLeft.getY() + height / 2.0, bottomLeft.getZ() + 0.5)
+                : new Vec3(bottomLeft.getX() + 0.5, bottomLeft.getY() + height / 2.0, bottomLeft.getZ() + width / 2.0);
+    }
+
+    /** The opening as a flat box (no thickness) through {@link #center()}. */
+    public AABB plane() {
+        return axis == Direction.Axis.X
+                ? new AABB(bottomLeft.getX(), bottomLeft.getY(), bottomLeft.getZ() + 0.5, bottomLeft.getX() + width, bottomLeft.getY() + height, bottomLeft.getZ() + 0.5)
+                : new AABB(bottomLeft.getX() + 0.5, bottomLeft.getY(), bottomLeft.getZ(), bottomLeft.getX() + 0.5, bottomLeft.getY() + height, bottomLeft.getZ() + width);
+    }
+
+    public boolean sameSize(FrameShape other) {
+        return axis == other.axis && width == other.width && height == other.height;
     }
 
     /**

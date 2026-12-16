@@ -58,3 +58,7 @@ Minecraft 1.21.1 and NeoForge 21.1.268 or later. Install it on both the server a
 gradlew build              # jar in build/libs
 gradlew runGameTestServer  # in-game tests
 ```
+
+## License
+
+Multidim is licensed under the [GNU Lesser General Public License v3.0](COPYING.LESSER), which builds on the [GNU General Public License v3.0](COPYING). You can use it in modpacks, build mods on top of it, and redistribute it. If you publish a modified version of Multidim itself, keep it under the LGPL, publish its source, and credit the original.

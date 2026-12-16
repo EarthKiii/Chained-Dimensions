@@ -208,3 +208,8 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// The license texts go in the jar.
+tasks.named('jar') {
+    from('COPYING', 'COPYING.LESSER')
+}

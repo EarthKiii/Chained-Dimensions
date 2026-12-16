@@ -1,5 +1,12 @@
 package dev.chaineddimensions.gametest;
 
+import net.neoforged.neoforge.common.ItemAbilities;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.animal.Pig;
 import dev.chaineddimensions.ChainedDimensions;
 import dev.chaineddimensions.chain.Chain;
@@ -358,8 +365,11 @@ public final class ChainedDimensionsGameTests {
         nether.setBlockAndUpdate(twinFrame, twinFrameState);
         twin.fill(nether, Level.END, here.dimension());
         PortalTravel.linkSeeThrough(nether, twin);
-        FrameShape back = otherSide(nether, twin, here);
-        check(helper, back.bottomLeft().equals(shape.bottomLeft()), "lighting the twin again built " + back + " instead of joining " + shape);
+        // Read from this side: the Nether's new faces may sit in a chunk whose entities aren't loaded yet.
+        List<Entity> faces = seeThroughFaces(here, shape);
+        check(helper, faces.size() == 2 && faces.stream().allMatch(SeeThrough::isCurrent), "lighting the twin again didn't join " + shape);
+        FrameShape back = otherSide(here, shape, nether);
+        check(helper, back.bottomLeft().equals(twin.bottomLeft()), "lighting the twin again joined " + back + " instead of " + twin);
         helper.succeed();
     }
 
@@ -383,12 +393,42 @@ public final class ChainedDimensionsGameTests {
         return shape.positions().stream().allMatch(p -> level.getBlockEntity(p) instanceof PortalBlockEntity be && be.isSeeThrough() == expected);
     }
 
+    // ------------------------------------------------------------------ keys as weapons
+
+    /** A key is a netherite sword, plus 1 attack damage and 0.2 attack speed per tier. */
+    @GameTest(template = EMPTY)
+    public static void keyStatsGrowWithTier(GameTestHelper helper) {
+        for (int tier : new int[]{1, 3}) {
+            ItemStack key = testKey();
+            KeyData data = key.get(ModRegistries.KEY_DATA.get());
+            key.set(ModRegistries.KEY_DATA.get(), new KeyData(data.source(), data.target(), data.creatureItem(), data.lootItem(), tier));
+            double damage = modifier(key, Attributes.ATTACK_DAMAGE), speed = modifier(key, Attributes.ATTACK_SPEED);
+            // Shown in the tooltip as 1 + damage and 4 + speed: 8 and 1.6 for a netherite sword.
+            check(helper, Math.abs(damage - (7 + tier)) < 1e-6, "tier " + tier + " damage modifier is " + damage);
+            check(helper, Math.abs(speed - (-2.4 + 0.2 * tier)) < 1e-6, "tier " + tier + " speed modifier is " + speed);
+        }
+        ItemStack key = testKey();
+        check(helper, key.is(ItemTags.SWORDS), "a key should be a sword");
+        check(helper, key.getMaxDamage() == 2031, "a key should last as long as a netherite sword, not " + key.getMaxDamage());
+        check(helper, key.has(DataComponents.FIRE_RESISTANT), "a key should survive lava, like netherite");
+        check(helper, key.canPerformAction(ItemAbilities.SWORD_SWEEP), "a key should sweep like a sword");
+        helper.succeed();
+    }
+
+    private static double modifier(ItemStack stack, Holder<Attribute> attribute) {
+        double[] total = {0};
+        stack.getAttributeModifiers().forEach(EquipmentSlot.MAINHAND, (a, m) -> {
+            if (a.equals(attribute)) total[0] += m.amount();
+        });
+        return total[0];
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static ItemStack testKey() {
         ItemStack key = new ItemStack(ModRegistries.KEY.get());
         key.set(ModRegistries.KEY_DATA.get(), new KeyData(Level.END.location(), Level.OVERWORLD.location(),
-                BuiltInRegistries.ITEM.getKey(Items.DRAGON_BREATH), BuiltInRegistries.ITEM.getKey(Items.ELYTRA)));
+                BuiltInRegistries.ITEM.getKey(Items.DRAGON_BREATH), BuiltInRegistries.ITEM.getKey(Items.ELYTRA), 1));
         return key;
     }
 

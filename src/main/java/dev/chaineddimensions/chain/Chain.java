@@ -130,7 +130,7 @@ public final class Chain {
         Optional<ResourceKey<Level>> target = next(source);
         if (p == null || !p.isComplete() || target.isEmpty()) return ItemStack.EMPTY;
         ItemStack stack = new ItemStack(ModRegistries.KEY.get());
-        stack.set(ModRegistries.KEY_DATA.get(), new KeyData(source.location(), target.get().location(), p.creatureDrop(), p.rareLoot()));
+        stack.set(ModRegistries.KEY_DATA.get(), new KeyData(source.location(), target.get().location(), p.creatureDrop(), p.rareLoot(), order.indexOf(source) + 1));
         return stack;
     }
 

@@ -37,8 +37,8 @@
   "advancement.chained_dimensions.enter.description": "Step %2$s of %3$s: reach %1$s",
   "advancement.chained_dimensions.last.title": "End of the Line",
   "advancement.chained_dimensions.last.description": "Reach %s, the last dimension of the chain",
-  "info.chained_dimensions.key": "Build a frame of %s and use this key inside it, in %s. The portal leads to %s, and back.",
-  "info.chained_dimensions.key_anywhere": "Build a frame of %s anywhere and use this key inside it. The portal leads to %s, and back.",
-  "info.chained_dimensions.key_hidden": "Build a frame of %s in the key's own dimension and use the key inside it. The portal leads to the next dimension of the chain, and back.",
-  "info.chained_dimensions.key_hidden_anywhere": "Build a frame of %s and use the key inside it. The portal leads to the next dimension of the chain, and back."
+  "info.chained_dimensions.key": "Build a frame of %s and use this key inside it, in %s. The portal leads to %s, and back. It is also a sword, stronger the further along the chain it leads.",
+  "info.chained_dimensions.key_anywhere": "Build a frame of %s anywhere and use this key inside it. The portal leads to %s, and back. It is also a sword, stronger the further along the chain it leads.",
+  "info.chained_dimensions.key_hidden": "Build a frame of %s in the key's own dimension and use the key inside it. The portal leads to the next dimension of the chain, and back. It is also a sword, stronger the further along the chain it leads.",
+  "info.chained_dimensions.key_hidden_anywhere": "Build a frame of %s and use the key inside it. The portal leads to the next dimension of the chain, and back. It is also a sword, stronger the further along the chain it leads."
 }

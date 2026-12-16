@@ -45,6 +45,14 @@ public final class KnownChain {
     /** One step of the chain: the key from {@code from} to {@code to}, and what it is made of. */
     public record Step(GuidePayload.Entry from, GuidePayload.Entry to, ItemStack key, ResourceLocation creature, ResourceLocation loot) {}
 
+    /** The tier of the key made in {@code source}: its place in the chain, 1 for the End. */
+    public static int tier(ResourceLocation source) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).dimension().equals(source.toString())) return i + 1;
+        }
+        return 1;
+    }
+
     /** One key per step of the chain whose materials are set up, in chain order. */
     public static List<ItemStack> keys() {
         return steps().stream().map(Step::key).toList();
@@ -60,7 +68,7 @@ public final class KnownChain {
             ResourceLocation creature = from.creature().itemId(), loot = from.loot().itemId();
             if (source == null || target == null || creature == null || loot == null) continue;
             ItemStack key = new ItemStack(ModRegistries.KEY.get());
-            key.set(ModRegistries.KEY_DATA.get(), new KeyData(source, target, creature, loot));
+            key.set(ModRegistries.KEY_DATA.get(), new KeyData(source, target, creature, loot, i + 1));
             steps.add(new Step(from, to, key, creature, loot));
         }
         return steps;

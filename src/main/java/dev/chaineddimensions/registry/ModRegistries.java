@@ -70,7 +70,7 @@ public final class ModRegistries {
             COMPONENTS.registerComponentType("key_revealed", b -> b.persistent(net.minecraft.util.Unit.CODEC)
                     .networkSynchronized(net.minecraft.network.codec.StreamCodec.unit(net.minecraft.util.Unit.INSTANCE)));
 
-    public static final DeferredItem<KeyItem> KEY = ITEMS.register("key", () -> new KeyItem(new Item.Properties().durability(64)));
+    public static final DeferredItem<KeyItem> KEY = ITEMS.register("key", () -> new KeyItem(new Item.Properties()));
 
     public static final DeferredItem<GuideItem> GUIDE = ITEMS.register("guide", () -> new GuideItem(new Item.Properties().stacksTo(1)));
 

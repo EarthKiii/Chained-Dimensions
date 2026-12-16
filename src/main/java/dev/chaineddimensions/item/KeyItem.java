@@ -22,7 +22,9 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
@@ -34,8 +36,16 @@ import net.minecraft.world.level.Level;
  * A key reads "Key to ???" until it is revealed: crafting it or lighting a portal with it marks that stack, which then
  * keeps its real name wherever it goes. So the creative tab and recipe viewers, which list every key, don't give the
  * chain away.
+ * <p>
+ * A key is also a sword: a netherite sword's stats, plus {@link #DAMAGE_PER_TIER} attack damage and
+ * {@link #SPEED_PER_TIER} attack speed for each step of the chain ({@link KeyData#tier()}, 1 for the End's key).
  */
-public class KeyItem extends Item {
+public class KeyItem extends SwordItem {
+    public static final float DAMAGE_PER_TIER = 1.0F;
+    public static final float SPEED_PER_TIER = 0.2F;
+    /** A netherite sword's modifiers: 3 + the tier's 4 damage (8 shown), and -2.4 speed (1.6 shown). */
+    private static final float BASE_DAMAGE = 3.0F, BASE_SPEED = -2.4F;
+
     private static final Component UNKNOWN = Component.literal("???");
 
     /**
@@ -45,7 +55,15 @@ public class KeyItem extends Item {
     public static volatile boolean revealAll;
 
     public KeyItem(Properties properties) {
-        super(properties);
+        super(Tiers.NETHERITE, properties.fireResistant());
+    }
+
+    /** The stack's stats come from its tier (used while the stack has no attribute modifiers of its own). */
+    @Override
+    public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
+        KeyData data = stack.get(ModRegistries.KEY_DATA.get());
+        int tier = data == null ? 0 : Math.max(1, data.tier());
+        return createAttributes(Tiers.NETHERITE, BASE_DAMAGE + DAMAGE_PER_TIER * tier, BASE_SPEED + SPEED_PER_TIER * tier);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package dev.chaineddimensions.client;
 
 import dev.chaineddimensions.guide.GuidePayload;
+import dev.chaineddimensions.guide.KnownChain;
 import dev.chaineddimensions.item.KeyData;
 import dev.chaineddimensions.item.KeyItem;
 import dev.chaineddimensions.registry.ModRegistries;
@@ -215,7 +216,8 @@ public class GuideScreen extends Screen {
         ItemStack a = new ItemStack(creature), b = new ItemStack(loot);
         ItemStack key = new ItemStack(ModRegistries.KEY.get());
         if (creature != Items.AIR && loot != Items.AIR) {
-            key.set(ModRegistries.KEY_DATA.get(), new KeyData(from.dimensionId(), to.dimensionId(), from.creature().itemId(), from.loot().itemId()));
+            key.set(ModRegistries.KEY_DATA.get(), new KeyData(from.dimensionId(), to.dimensionId(), from.creature().itemId(), from.loot().itemId(),
+                    KnownChain.tier(from.dimensionId())));
         }
         Component creatureHint = hint(from.creature(), false), lootHint = hint(from.loot(), true);
 

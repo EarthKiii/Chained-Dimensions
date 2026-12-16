@@ -1,6 +1,6 @@
 package dev.chaineddimensions.mixin;
 
-import dev.chaineddimensions.guide.PlayerProgress;
+import dev.chaineddimensions.guide.GuideEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,6 +18,6 @@ public abstract class ServerPlayerMixin {
     @Inject(method = "triggerDimensionChangeTriggers(Lnet/minecraft/server/level/ServerLevel;)V", at = @At("TAIL"))
     private void chained_dimensions$recordVisit(ServerLevel origin, CallbackInfo ci) {
         ServerPlayer self = (ServerPlayer) (Object) this;
-        PlayerProgress.visit(self, self.level().dimension().location());
+        GuideEvents.visit(self, self.level().dimension().location());
     }
 }

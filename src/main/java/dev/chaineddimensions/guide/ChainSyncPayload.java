@@ -18,8 +18,10 @@ public record ChainSyncPayload(List<GuidePayload.Entry> entries, boolean lightAn
             ByteBufCodecs.BOOL, ChainSyncPayload::revealAll,
             ChainSyncPayload::new);
 
-    public static ChainSyncPayload current() {
-        return new ChainSyncPayload(GuidePayload.chainEntries(), dev.chaineddimensions.Config.LIGHT_ANYWHERE.get(), dev.chaineddimensions.Config.REVEAL_CHAIN.get());
+    /** The chain for this player: every step's materials, and which dimensions they have been to (for key tooltips). */
+    public static ChainSyncPayload forPlayer(net.minecraft.server.level.ServerPlayer player) {
+        return new ChainSyncPayload(GuidePayload.chainEntries(PlayerProgress.visited(player)),
+                dev.chaineddimensions.Config.LIGHT_ANYWHERE.get(), dev.chaineddimensions.Config.REVEAL_CHAIN.get());
     }
 
     @Override

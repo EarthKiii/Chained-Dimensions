@@ -45,6 +45,14 @@ public final class KnownChain {
     /** One step of the chain: the key from {@code from} to {@code to}, and what it is made of. */
     public record Step(GuidePayload.Entry from, GuidePayload.Entry to, ItemStack key, ResourceLocation creature, ResourceLocation loot) {}
 
+    /** Whether this player has been to {@code dimension} (always true with revealChain). */
+    public static boolean visited(ResourceLocation dimension) {
+        for (GuidePayload.Entry e : entries) {
+            if (e.dimension().equals(dimension.toString())) return e.discovered();
+        }
+        return false;
+    }
+
     /** The tier of the key made in {@code source}: its place in the chain, 1 for the End. */
     public static int tier(ResourceLocation source) {
         for (int i = 0; i < entries.size(); i++) {

@@ -61,7 +61,7 @@ public class WorldMaterials extends SavedData {
         for (ResourceKey<Level> key : order) {
             Pick p = picks.get(key.location());
             MaterialPools pool = pools.get(key);
-            if (p == null || pool == null || !stillValid(p, pool)) continue;
+            if (p == null || pool == null || !stillValid(p, pool, key.location())) continue;
             if (usedFrames.contains(p.frame) || usedItems.contains(p.creature.item()) || usedItems.contains(p.loot.item())) continue;
             // Same items, but take source and chance from the current pools (older saves had no chance).
             Pick fresh = new Pick(current(pool.creatureDrops(), p.creature), current(pool.rareLoot(), p.loot), p.frame);
@@ -82,8 +82,8 @@ public class WorldMaterials extends SavedData {
             Pick p = kept.get(key.location());
             if (p == null && pool != null) {
                 ResourceLocation frame = choose(pool.frameBlocks(), id -> !usedFrames.contains(id), random, fixed);
-                Candidate creature = choose(pool.creatureDrops(), c -> !usedItems.contains(c.item()), random, fixed);
-                Candidate loot = choose(pool.rareLoot(), c -> !usedItems.contains(c.item()) && (creature == null || !c.item().equals(creature.item())), random, fixed);
+                Candidate creature = choose(ownMod(pool.creatureDrops(), key.location()), c -> !usedItems.contains(c.item()), random, fixed);
+                Candidate loot = choose(ownMod(pool.rareLoot(), key.location()), c -> !usedItems.contains(c.item()) && (creature == null || !c.item().equals(creature.item())), random, fixed);
                 if (frame != null && creature != null && loot != null) {
                     p = new Pick(creature, loot, frame);
                     usedFrames.add(frame);
@@ -108,10 +108,19 @@ public class WorldMaterials extends SavedData {
         return result;
     }
 
-    private static boolean stillValid(Pick p, MaterialPools pool) {
+    private static boolean stillValid(Pick p, MaterialPools pool, ResourceLocation dimension) {
         return pool.frameBlocks().contains(p.frame)
-                && pool.creatureDrops().stream().anyMatch(c -> c.item().equals(p.creature.item()))
-                && pool.rareLoot().stream().anyMatch(c -> c.item().equals(p.loot.item()));
+                && ownMod(pool.creatureDrops(), dimension).stream().anyMatch(c -> c.item().equals(p.creature.item()))
+                && ownMod(pool.rareLoot(), dimension).stream().anyMatch(c -> c.item().equals(p.loot.item()));
+    }
+
+    /**
+     * The candidates from the dimension's own mod (same namespace): a key is made of that mod's items. All of them only
+     * when the mod has none (a datapack dimension without items of its own), so its key can still be made.
+     */
+    public static List<Candidate> ownMod(List<Candidate> candidates, ResourceLocation dimension) {
+        List<Candidate> own = candidates.stream().filter(c -> c.item().getNamespace().equals(dimension.getNamespace())).toList();
+        return own.isEmpty() ? candidates : own;
     }
 
     /** The pool's entry for the picked item (its source and chance may have been edited), else the pick itself. */

@@ -3,6 +3,7 @@ package dev.chaineddimensions.compat;
 import dev.chaineddimensions.ChainedDimensions;
 import dev.chaineddimensions.guide.KnownChain;
 import dev.chaineddimensions.item.KeyItem;
+import dev.chaineddimensions.registry.ModRegistries;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -28,11 +29,8 @@ public final class RecipeViewers {
     public static List<Component> info(KnownChain.Step step) {
         Block frame = frame(step);
         Component frameName = frame == Blocks.AIR ? Component.literal("?") : frame.getName();
-        if (!KeyItem.revealAll) {
-            // Every key is listed: naming its dimensions would give the chain away.
-            return List.of(Component.translatable(KnownChain.lightAnywhere() ? "info.chained_dimensions.key_hidden_anywhere" : "info.chained_dimensions.key_hidden", frameName));
-        }
-        Component to = KeyItem.dimensionName(step.to().dimensionId());
+        // Every key is listed: where it leads shows only once the player has been to its own dimension.
+        Component to = KeyItem.destinationName(step.key().get(ModRegistries.KEY_DATA.get()), KnownChain::visited);
         return List.of(KnownChain.lightAnywhere()
                 ? Component.translatable("info.chained_dimensions.key_anywhere", frameName, to)
                 : Component.translatable("info.chained_dimensions.key", frameName, KeyItem.dimensionName(step.from().dimensionId()), to));

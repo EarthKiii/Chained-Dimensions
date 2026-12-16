@@ -24,8 +24,12 @@ public final class GuideEvents {
 
     /** Sends the current chain to every online player (after a reload), for their creative tab. */
     public static void syncAll(net.minecraft.server.MinecraftServer server) {
-        ChainSyncPayload payload = ChainSyncPayload.current();
-        server.getPlayerList().getPlayers().forEach(p -> send(p, payload));
+        server.getPlayerList().getPlayers().forEach(p -> send(p, ChainSyncPayload.forPlayer(p)));
+    }
+
+    /** The player is in {@code dimension}: on a first visit, records it and tells their client (key tooltips). */
+    public static void visit(net.minecraft.server.level.ServerPlayer player, net.minecraft.resources.ResourceLocation dimension) {
+        if (PlayerProgress.visit(player, dimension)) send(player, ChainSyncPayload.forPlayer(player));
     }
 
     /**
@@ -33,14 +37,13 @@ public final class GuideEvents {
      * the recipes are sent, so JEI and EMI already know the chain when they load them.
      */
     public static void onDatapackSync(OnDatapackSyncEvent event) {
-        ChainSyncPayload payload = ChainSyncPayload.current();
-        event.getRelevantPlayers().forEach(p -> send(p, payload));
+        event.getRelevantPlayers().forEach(p -> send(p, ChainSyncPayload.forPlayer(p)));
     }
 
     /** Remembers where the player is, and gives the atlas once per player, on their first join. */
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         Player player = event.getEntity();
-        PlayerProgress.visit(player, player.level().dimension().location());
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp) visit(sp, sp.level().dimension().location());
         if (!Config.GIVE_GUIDE_ON_JOIN.get()) return;
         // The old flag lived in the persistent data, which is lost on death: read it once, then keep the attachment.
         CompoundTag data = player.getPersistentData();

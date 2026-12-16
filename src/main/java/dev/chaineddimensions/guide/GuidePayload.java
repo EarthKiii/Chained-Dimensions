@@ -69,9 +69,9 @@ public record GuidePayload(List<Entry> entries, boolean lightAnywhere) implement
             ByteBufCodecs.BOOL, GuidePayload::lightAnywhere,
             GuidePayload::new);
 
-    /** The whole chain, every dimension marked discovered (for the creative tab and recipe viewers). */
-    public static List<Entry> chainEntries() {
-        return entries(null);
+    /** The whole chain, each dimension marked discovered if in {@code visited} (all of them for null or revealChain). */
+    public static List<Entry> chainEntries(@Nullable Set<ResourceLocation> visited) {
+        return entries(Config.REVEAL_CHAIN.get() ? null : visited);
     }
 
     /** The chain as {@code visited} sees it; the revealChain option marks every dimension discovered. */

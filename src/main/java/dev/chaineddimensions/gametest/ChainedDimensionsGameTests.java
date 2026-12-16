@@ -1,5 +1,7 @@
 package dev.chaineddimensions.gametest;
 
+import dev.chaineddimensions.profile.Candidate;
+import dev.chaineddimensions.chain.WorldMaterials;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -190,25 +192,41 @@ public final class ChainedDimensionsGameTests {
 
     // ------------------------------------------------------------------ key names
 
+    /** A key is named after the dimension it is made in: "End Key", "Twilight Forest Key". */
     @GameTest(template = EMPTY)
-    public static void keyIsHiddenUntilCrafted(GameTestHelper helper) {
-        ItemStack key = testKey();
-        check(helper, "???".equals(nameArgument(key)), "an uncrafted key shows its destination: " + nameArgument(key));
-        key.getItem().onCraftedPostProcess(key, helper.getLevel());
-        check(helper, !"???".equals(nameArgument(key)), "a crafted key still reads ???");
-        check(helper, KeyItem.isRevealed(key.copy()), "a copy of a revealed key lost its name");
+    public static void keyIsNamedAfterItsDimension(GameTestHelper helper) {
+        check(helper, "End".equals(nameArgument(testKey())), "the End's key is named after " + nameArgument(testKey()));
+        String modded = KeyItem.shortName(ResourceLocation.fromNamespaceAndPath("twilightforest", "twilight_forest")).getString();
+        check(helper, "Twilight Forest".equals(modded), "a modded dimension's key is named after " + modded);
         helper.succeed();
     }
 
+    /** Where a key leads reads ??? until the player has been to the key's own dimension; revealChain shows it always. */
     @GameTest(template = EMPTY)
-    public static void revealChainShowsEveryKey(GameTestHelper helper) {
+    public static void destinationShowsOnceTheKeysDimensionIsVisited(GameTestHelper helper) {
+        KeyData data = testKey().get(ModRegistries.KEY_DATA.get());
         boolean before = KeyItem.revealAll;
         try {
+            KeyItem.revealAll = false;
+            check(helper, "???".equals(KeyItem.destinationName(data, id -> false).getString()), "the destination shows before visiting the End");
+            String seen = KeyItem.destinationName(data, id -> id.equals(Level.END.location())).getString();
+            check(helper, "Overworld".equals(seen), "after visiting the End, the destination reads " + seen);
             KeyItem.revealAll = true;
-            check(helper, !"???".equals(nameArgument(testKey())), "revealChain did not show the key's destination");
+            check(helper, !"???".equals(KeyItem.destinationName(data, id -> false).getString()), "revealChain did not show the destination");
         } finally {
             KeyItem.revealAll = before;
         }
+        helper.succeed();
+    }
+
+    /** A dimension's key ingredients come from its own mod; other items only when that mod has none. */
+    @GameTest(template = EMPTY)
+    public static void ingredientsComeFromTheDimensionsMod(GameTestHelper helper) {
+        ResourceLocation dim = ResourceLocation.fromNamespaceAndPath("somemod", "somewhere");
+        Candidate own = new Candidate(ResourceLocation.fromNamespaceAndPath("somemod", "relic"), "", 0.02);
+        Candidate vanilla = new Candidate(ResourceLocation.withDefaultNamespace("diamond"), "", 0.02);
+        check(helper, WorldMaterials.ownMod(List.of(vanilla, own), dim).equals(List.of(own)), "another mod's item can still be drawn");
+        check(helper, WorldMaterials.ownMod(List.of(vanilla), dim).equals(List.of(vanilla)), "a mod without items of its own got no ingredient");
         helper.succeed();
     }
 

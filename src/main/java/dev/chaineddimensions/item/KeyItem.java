@@ -2,6 +2,8 @@ package dev.chaineddimensions.item;
 
 import dev.chaineddimensions.Config;
 import dev.chaineddimensions.chain.Chain;
+import dev.chaineddimensions.guide.KnownChain;
+import dev.chaineddimensions.guide.PlayerProgress;
 import dev.chaineddimensions.portal.FrameShape;
 import dev.chaineddimensions.portal.PortalTravel;
 import net.minecraft.server.level.ServerLevel;
@@ -10,6 +12,7 @@ import dev.chaineddimensions.registry.ModRegistries;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -18,7 +21,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -33,9 +35,8 @@ import net.minecraft.world.level.Level;
 /**
  * Used like flint and steel on a frame of the source dimension's block, in the source dimension (or the next one).
  * <p>
- * A key reads "Key to ???" until it is revealed: crafting it or lighting a portal with it marks that stack, which then
- * keeps its real name wherever it goes. So the creative tab and recipe viewers, which list every key, don't give the
- * chain away.
+ * A key is named after the dimension it is made in. Where it leads shows in its tooltip once the player has been to
+ * that dimension, so the creative tab and recipe viewers, which list every key, don't give the rest of the chain away.
  * <p>
  * A key is also a sword: a netherite sword's stats, plus {@link #DAMAGE_PER_TIER} attack damage and
  * {@link #SPEED_PER_TIER} attack speed for each step of the chain ({@link KeyData#tier()}, 1 for the End's key).
@@ -76,16 +77,17 @@ public class KeyItem extends SwordItem {
         if (data == null) return fail(player, Component.translatable("message.chained_dimensions.key.blank"));
 
         ResourceKey<Level> source = ResourceKey.create(Registries.DIMENSION, data.source());
-        if (!Chain.contains(source)) return fail(player, Component.translatable("message.chained_dimensions.key.unknown", shownName(stack, data.source())));
+        if (!Chain.contains(source)) return fail(player, Component.translatable("message.chained_dimensions.key.unknown", dimensionName(data.source())));
         Optional<ResourceKey<Level>> next = Chain.next(source);
         if (next.isEmpty()) return fail(player, Component.translatable("message.chained_dimensions.key.last"));
         ResourceKey<Level> here = level.dimension();
         if (!Config.LIGHT_ANYWHERE.get() && !here.equals(source) && !here.equals(next.get())) {
             return fail(player, Component.translatable("message.chained_dimensions.key.wrong_dimension",
-                    shownName(stack, source.location()), shownName(stack, next.get().location())));
+                    dimensionName(source.location()),
+                    destinationName(data, id -> player != null && PlayerProgress.visited(player).contains(id))));
         }
         DimensionProfile profile = Chain.profile(source);
-        if (profile == null || profile.frameBlock() == null) return fail(player, Component.translatable("message.chained_dimensions.key.unknown", shownName(stack, data.source())));
+        if (profile == null || profile.frameBlock() == null) return fail(player, Component.translatable("message.chained_dimensions.key.unknown", dimensionName(data.source())));
 
         BlockPos inside = ctx.getClickedPos().relative(ctx.getClickedFace());
         Optional<FrameShape> shape = FrameShape.find(level, inside, profile.frame());
@@ -98,7 +100,6 @@ public class KeyItem extends SwordItem {
         PortalTravel.linkSeeThrough((ServerLevel) level, shape.get()); // with Immersive Portals: see-through
         level.playSound(null, inside, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, 0.8F);
         level.playSound(null, inside, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
-        reveal(stack); // this key's holder has now seen where it goes
         if (player != null) stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(ctx.getHand()));
         return InteractionResult.CONSUME;
     }
@@ -108,47 +109,49 @@ public class KeyItem extends SwordItem {
         return InteractionResult.FAIL;
     }
 
-    /** Crafting a key reveals it: by a player (result slot, shift-click included) or by a Crafter. */
-    @Override
-    public void onCraftedPostProcess(ItemStack stack, Level level) {
-        reveal(stack);
-    }
-
+    /** Named after the dimension it is made in: "End Key", "Twilight Forest Key". */
     @Override
     public Component getName(ItemStack stack) {
         KeyData data = stack.get(ModRegistries.KEY_DATA.get());
-        return data == null ? super.getName(stack) : Component.translatable("item.chained_dimensions.key.to", shownName(stack, data.target()));
+        return data == null ? super.getName(stack) : Component.translatable("item.chained_dimensions.key.of", shortName(data.source()));
     }
 
+    /** Where the key leads, once this player has been to the key's own dimension (client side). */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         KeyData data = stack.get(ModRegistries.KEY_DATA.get());
-        if (data == null || !isRevealed(stack)) return;
-        tooltip.add(Component.translatable("tooltip.chained_dimensions.key.from", dimensionName(data.source())).withStyle(ChatFormatting.GRAY));
+        if (data == null) return;
+        tooltip.add(Component.translatable("tooltip.chained_dimensions.key.opens", destinationName(data, KnownChain::visited)).withStyle(ChatFormatting.GRAY));
     }
 
-    public static boolean isRevealed(ItemStack stack) {
-        return revealAll || stack.has(ModRegistries.KEY_REVEALED.get());
+    /**
+     * The name of the dimension {@code data} leads to, or "???" until its own dimension is in {@code visited} (the
+     * revealChain option shows them all).
+     */
+    public static Component destinationName(KeyData data, Predicate<ResourceLocation> visited) {
+        return revealAll || visited.test(data.source()) ? dimensionName(data.target()) : UNKNOWN;
     }
 
-    public static void reveal(ItemStack stack) {
-        if (stack.has(ModRegistries.KEY_DATA.get())) stack.set(ModRegistries.KEY_REVEALED.get(), Unit.INSTANCE);
-    }
-
-    /** The dimension's name, or "???" if this key is not revealed. */
-    private static Component shownName(ItemStack stack, ResourceLocation id) {
-        return isRevealed(stack) ? dimensionName(id) : UNKNOWN;
+    /** A dimension's name for a key: "End" rather than "The End", unless a ".short" translation says otherwise. */
+    public static Component shortName(ResourceLocation id) {
+        String path = id.getPath();
+        String bare = path.startsWith("the_") ? path.substring(4) : path;
+        return Component.translatableWithFallback("dimension." + id.getNamespace() + "." + path.replace('/', '.') + ".short", pretty(bare));
     }
 
     /** "twilightforest:twilight_forest" -> "Twilight Forest", unless a translation exists. */
     public static Component dimensionName(ResourceLocation id) {
-        String[] words = id.getPath().replace('/', ' ').split("_");
+        return Component.translatableWithFallback("dimension." + id.getNamespace() + "." + id.getPath().replace('/', '.'), pretty(id.getPath()));
+    }
+
+    /** "twilight_forest" -> "Twilight Forest". */
+    private static String pretty(String path) {
         StringBuilder sb = new StringBuilder();
-        for (String w : words) {
+        for (String w : path.replace('/', ' ').replace('_', ' ').split(" ")) {
             if (w.isEmpty()) continue;
             if (!sb.isEmpty()) sb.append(' ');
             sb.append(w.substring(0, 1).toUpperCase(Locale.ROOT)).append(w.substring(1));
         }
-        return Component.translatableWithFallback("dimension." + id.getNamespace() + "." + id.getPath().replace('/', '.'), sb.toString());
+        return sb.toString();
     }
 }

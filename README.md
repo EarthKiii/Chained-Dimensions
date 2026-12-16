@@ -1,0 +1,55 @@
+# Multidim
+
+**Every dimension mod you install becomes one step of a single journey.**
+
+The Overworld, the Nether and the End stay exactly as they are. Beyond the End, every other dimension in your pack is lined up into one chain, and each world seed lines them up differently. To reach the next dimension, you craft its key from what the current one hides, then build a portal from one of its blocks.
+
+Multidim has no list of supported mods. It reads each dimension's creatures, loot tables and terrain from the game itself, so it works with whatever you install.
+
+## How it works
+
+- **The chain.** After the End, the dimensions follow one another in an order drawn from the world seed. The same seed gives the same chain. The last dimension leads nowhere.
+- **Keys.** Each key is crafted from two things found in the current dimension: a creature drop (boss loot, or a mob drop of about 3% or less) and a rare chest item (found in about 3% of its chests). The key takes on the colours of both.
+- **Portals.** Build a frame from the dimension's chosen block, the way you would a Nether portal, and use the key inside it. The portal shimmers in the key's two colours and works both ways.
+- **No shortcuts.** Other mods' portals into chained dimensions are sealed and won't light. Whatever you spend trying is given back.
+- **The Dimensional Atlas.** Every player gets one on joining. It shows the chain, each key's recipe with drop chances and where to look, and each portal's frame. Dimensions are revealed as you reach them.
+- **Advancements.** The *Dimensional Chain* tab follows your progress through your world's chain.
+- **JEI and EMI.** When either is installed, it shows key recipes and portal info.
+
+## Configuration
+
+`config/multidim-common.toml`:
+
+| Option | Default | What it does |
+|---|---|---|
+| `dimensionBlacklist` | empty | Dimensions left out of the chain. Their portals keep working. |
+| `revealChain` | false | Show the whole chain in the Atlas and the advancements from the start. |
+| `lightAnywhere` | false | Let a key light its portal in any dimension. |
+| `sealForeignPortals` | true | Seal other mods' portals into chained dimensions. |
+| `extraSealedPortals` | empty | More portal blocks or entities to seal. |
+| `rareChance` | 0.03 | How rare an item must be to count as rare loot or a rare drop. |
+| `fixedMaterials` | false | Always use the first candidate instead of a seeded draw. |
+| `creativeBypass` | true | Let players in creative or spectator mode enter chained dimensions with commands (`/tp`, `/execute in`). |
+| `giveGuideOnJoin` | true | Give each player an Atlas on their first join. |
+
+The candidate materials of each dimension are written to `config/multidim/dimensions.json` the first time it is detected. Edit that file to change them.
+
+## Commands
+
+All commands need operator permission (level 2).
+
+- `/multidim chain`: show this world's chain and materials.
+- `/multidim reload`: reload the candidates from `dimensions.json`.
+- `/multidim reroll`: draw this world's materials again.
+- `/multidim key <dimension>`: give the key that leads out of a dimension.
+
+## Requirements
+
+Minecraft 1.21.1 and NeoForge 21.1.268 or later. Install it on both the server and the clients.
+
+## Building
+
+```
+gradlew build              # jar in build/libs
+gradlew runGameTestServer  # in-game tests
+```

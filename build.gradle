@@ -39,7 +39,8 @@ repositories {
 }
 
 base {
-    archivesName = mod_id
+    // multidim-neoforge-1.21.1-<version>.jar: loader and game version in the name, as Modrinth and CurseForge users expect.
+    archivesName = "${mod_id}-neoforge-${minecraft_version}"
 }
 
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.

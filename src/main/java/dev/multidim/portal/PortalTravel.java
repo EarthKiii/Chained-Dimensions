@@ -41,36 +41,118 @@ public final class PortalTravel {
     @Nullable
     static DimensionTransition destination(ServerLevel from, Entity entity, BlockPos pos) {
         if (!(from.getBlockEntity(pos) instanceof PortalBlockEntity be) || be.link() == null) return null;
-        ResourceKey<Level> link = be.link();
+        Optional<FrameShape> shape = FrameShape.ofPortal(from, pos);
+        if (shape.isEmpty()) return null;
         ResourceKey<Level> here = from.dimension();
         ResourceKey<Level> targetKey = be.destination(here);
         if (targetKey == null || targetKey.equals(here)) return null;
         ServerLevel target = from.getServer().getLevel(targetKey);
         if (target == null) return null;
 
-        BlockState portalState = from.getBlockState(pos);
-        Direction.Axis axis = portalState.hasProperty(PortalBlock.AXIS) ? portalState.getValue(PortalBlock.AXIS) : Direction.Axis.X;
-        Block frame = frameBelow(from, pos);
-
-        WorldBorder border = target.getWorldBorder();
         double scale = DimensionType.getTeleportationScale(from.dimensionType(), target.dimensionType());
-        int top = topY(target);
-        BlockPos approx = border.clampToBounds(entity.getX() * scale, Mth.clamp(entity.getY(), target.getMinBuildHeight() + 2, top), entity.getZ() * scale);
+        BlockPos approx = approx(target, scale, entity.position());
+        FrameShape twin = twinOf(from, shape.get(), be, target, approx, scale, false);
 
-        // The portal on the other side: same key, leading back here.
-        Optional<BlockPos> existing = findPortal(target, approx, link, here, border);
-        BlockPos portalPos = existing.orElseGet(() -> createPortal(target, approx, axis, 2, 3, frame, link, here).bottomLeft());
-
-        // A portal lit before Immersive Portals was installed: make the pair see-through if both openings match.
-        if (SeeThrough.enabled() && from.getBlockEntity(pos) instanceof PortalBlockEntity source && !source.isSeeThrough()) {
-            Optional<FrameShape> a = FrameShape.ofPortal(from, pos), b = FrameShape.ofPortal(target, portalPos);
-            if (a.isPresent() && b.isPresent() && a.get().sameSize(b.get())) SeeThrough.link(from, a.get(), target, b.get());
-        }
+        // Lit before Immersive Portals was installed, or its see-through twin was broken: make the pair see-through.
+        if (SeeThrough.enabled() && !be.isSeeThrough() && twin.sameSize(shape.get())) SeeThrough.link(from, shape.get(), target, twin);
 
         AccessGuard.authorize(entity);
-        Vec3 arrival = arrivalPoint(target, portalPos);
+        Vec3 arrival = arrivalPoint(target, twin.bottomLeft());
         return new DimensionTransition(target, arrival, Vec3.ZERO, entity.getYRot(), entity.getXRot(),
-                DimensionTransition.PLAY_PORTAL_SOUND.then(e -> e.placePortalTicket(portalPos)));
+                DimensionTransition.PLAY_PORTAL_SOUND.then(e -> e.placePortalTicket(twin.bottomLeft())));
+    }
+
+    /**
+     * Makes a portal that was just lit see-through (when Immersive Portals is installed): finds its twin on the other
+     * side, or builds one of the same size, and joins the two openings.
+     */
+    public static void linkSeeThrough(ServerLevel from, FrameShape shape) {
+        if (!SeeThrough.enabled() || !(from.getBlockEntity(shape.bottomLeft()) instanceof PortalBlockEntity be) || be.link() == null) return;
+        ResourceKey<Level> here = from.dimension();
+        ResourceKey<Level> targetKey = be.destination(here);
+        if (targetKey == null || targetKey.equals(here)) return;
+        ServerLevel target = from.getServer().getLevel(targetKey);
+        if (target == null) return;
+
+        double scale = DimensionType.getTeleportationScale(from.dimensionType(), target.dimensionType());
+        FrameShape twin = twinOf(from, shape, be, target, approx(target, scale, shape.center()), scale, true);
+        SeeThrough.link(from, shape, target, twin);
+    }
+
+    /**
+     * The opening on the other side of {@code shape}, in this order: the twin it remembers, still lit; a portal of the
+     * same link nearby (one that remembers this opening first, then one of the same size); the remembered twin's frame, relit and repaired where
+     * blocks are missing; a new portal of the same size near {@code approx}. Both sides then remember each other.
+     *
+     * @param sameSize only accept an opening of the same size (a see-through pair needs one)
+     */
+    private static FrameShape twinOf(ServerLevel from, FrameShape shape, PortalBlockEntity be, ServerLevel target, BlockPos approx, double scale, boolean sameSize) {
+        ResourceKey<Level> link = be.link(), here = from.dimension();
+        FrameShape remembered = be.twin();
+        Block frame = frameBelow(from, shape.bottomLeft());
+        FrameShape twin = Optional.ofNullable(remembered)
+                .filter(t -> isTwin(target, t.bottomLeft(), link, here))
+                .flatMap(t -> FrameShape.ofPortal(target, t.bottomLeft()))
+                .filter(t -> !sameSize || t.sameSize(shape))
+                .or(() -> findPortal(target, approx, searchRadius(scale), link, here, shape, sameSize))
+                .or(() -> Optional.ofNullable(remembered).filter(t -> !sameSize || t.sameSize(shape)).filter(t -> restore(target, t, frame, link, here)))
+                .orElseGet(() -> createPortal(target, approx, shape.axis(), shape.width(), shape.height(), frame, link, here));
+        remember(from, shape, twin);
+        remember(target, twin, shape);
+        return twin;
+    }
+
+    private static void remember(ServerLevel level, FrameShape shape, FrameShape twin) {
+        for (BlockPos p : shape.positions()) {
+            if (level.getBlockEntity(p) instanceof PortalBlockEntity be) be.setTwin(twin);
+        }
+    }
+
+    private static boolean isTwin(ServerLevel level, BlockPos pos, ResourceKey<Level> link, ResourceKey<Level> back) {
+        return level.getWorldBorder().isWithinBounds(pos) && level.getBlockEntity(pos) instanceof PortalBlockEntity be
+                && link.equals(be.link()) && back.equals(be.destination(level.dimension()));
+    }
+
+    /** Where to look on the other side: the scaled position, inside the border and the usable height. */
+    private static BlockPos approx(ServerLevel target, double scale, Vec3 at) {
+        return target.getWorldBorder().clampToBounds(at.x * scale, Mth.clamp(at.y, target.getMinBuildHeight() + 2, topY(target)), at.z * scale);
+    }
+
+    /**
+     * How far to look for the twin. A twin is built up to {@link #BUILD_RADIUS} from the scaled position; seen from a
+     * dimension 8 times smaller (the Nether, the Twilight Forest), that is 8 times further.
+     */
+    private static int searchRadius(double scale) {
+        return (int) Mth.clamp(BUILD_RADIUS * scale + 16, SEARCH_RADIUS, 256);
+    }
+
+    /**
+     * Relights a remembered twin whose portal went out: puts back missing frame blocks where nothing else stands, and
+     * fills the opening. False, changing nothing, if anything else is in the way.
+     */
+    private static boolean restore(ServerLevel level, FrameShape twin, Block frame, ResourceKey<Level> link, ResourceKey<Level> back) {
+        WorldBorder border = level.getWorldBorder();
+        Direction right = FrameShape.rightOf(twin.axis());
+        List<BlockPos> missing = new ArrayList<>();
+        for (int w = -1; w <= twin.width(); w++) {
+            for (int h = -1; h <= twin.height(); h++) {
+                boolean side = w == -1 || w == twin.width(), end = h == -1 || h == twin.height();
+                if (side && end) continue; // corners are optional
+                BlockPos p = twin.bottomLeft().above(h).relative(right, w);
+                if (!border.isWithinBounds(p) || level.isOutsideBuildHeight(p)) return false;
+                boolean edge = side || end;
+                BlockState state = level.getBlockState(p);
+                if (!edge) {
+                    if (!isOpen(level, p)) return false;
+                } else if (!state.is(frame)) {
+                    if (!isOpen(level, p)) return false;
+                    missing.add(p);
+                }
+            }
+        }
+        for (BlockPos p : missing) level.setBlockAndUpdate(p, frame.defaultBlockState());
+        twin.fill(level, link, back);
+        return true;
     }
 
     private static int topY(ServerLevel level) {
@@ -85,39 +167,22 @@ public final class PortalTravel {
         return block == Blocks.AIR ? Blocks.OBSIDIAN : block;
     }
 
-    /**
-     * Makes a portal that was just lit see-through (when Immersive Portals is installed): finds its twin on the other
-     * side, or builds one of the same size, and joins the two openings.
-     */
-    public static void linkSeeThrough(ServerLevel from, FrameShape shape) {
-        if (!SeeThrough.enabled() || !(from.getBlockEntity(shape.bottomLeft()) instanceof PortalBlockEntity be) || be.link() == null) return;
-        ResourceKey<Level> link = be.link(), here = from.dimension();
-        ResourceKey<Level> targetKey = be.destination(here);
-        if (targetKey == null || targetKey.equals(here)) return;
-        ServerLevel target = from.getServer().getLevel(targetKey);
-        if (target == null) return;
-
-        WorldBorder border = target.getWorldBorder();
-        double scale = DimensionType.getTeleportationScale(from.dimensionType(), target.dimensionType());
-        Vec3 c = shape.center();
-        BlockPos approx = border.clampToBounds(c.x * scale, Mth.clamp(c.y, target.getMinBuildHeight() + 2, topY(target)), c.z * scale);
-
-        FrameShape other = findPortal(target, approx, link, here, border)
-                .flatMap(p -> FrameShape.ofPortal(target, p))
-                .filter(shape::sameSize)
-                .orElseGet(() -> createPortal(target, approx, shape.axis(), shape.width(), shape.height(), frameBelow(from, shape.bottomLeft()), link, here));
-        SeeThrough.link(from, shape, target, other);
-    }
-
-    private static Optional<BlockPos> findPortal(ServerLevel level, BlockPos approx, ResourceKey<Level> link, ResourceKey<Level> back, WorldBorder border) {
+    private static Optional<FrameShape> findPortal(ServerLevel level, BlockPos approx, int radius, ResourceKey<Level> link, ResourceKey<Level> back,
+                                                   FrameShape from, boolean sameSize) {
         PoiManager poi = level.getPoiManager();
-        poi.ensureLoadedAndValid(level, approx, SEARCH_RADIUS);
-        return poi.getInSquare(h -> h.is(ModRegistries.PORTAL_POI.getKey()), approx, SEARCH_RADIUS, PoiManager.Occupancy.ANY)
+        poi.ensureLoadedAndValid(level, approx, radius);
+        return poi.getInSquare(h -> h.is(ModRegistries.PORTAL_POI.getKey()), approx, radius, PoiManager.Occupancy.ANY)
                 .map(PoiRecord::getPos)
-                .filter(border::isWithinBounds)
-                .filter(p -> level.getBlockEntity(p) instanceof PortalBlockEntity be && link.equals(be.link())
-                        && back.equals(be.destination(level.dimension())))
-                .min(Comparator.<BlockPos>comparingDouble(p -> p.distSqr(approx)).thenComparingInt(BlockPos::getY));
+                .filter(p -> isTwin(level, p, link, back))
+                .flatMap(p -> FrameShape.ofPortal(level, p).stream())
+                .distinct()
+                .filter(t -> !sameSize || t.sameSize(from))
+                // The one that remembers this opening, then one of the same size, then the nearest.
+                .min(Comparator.<FrameShape>comparingInt(t -> level.getBlockEntity(t.bottomLeft()) instanceof PortalBlockEntity be
+                                && be.twin() != null && be.twin().bottomLeft().equals(from.bottomLeft()) ? 0 : 1)
+                        .thenComparingInt(t -> t.sameSize(from) ? 0 : 1)
+                        .thenComparingDouble(t -> t.bottomLeft().distSqr(approx))
+                        .thenComparingInt(t -> t.bottomLeft().getY()));
     }
 
     private static Vec3 arrivalPoint(ServerLevel level, BlockPos anyPortalBlock) {

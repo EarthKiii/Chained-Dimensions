@@ -47,6 +47,9 @@ public final class SeeThrough {
         if (!enabled()) return false;
         long id = ThreadLocalRandom.current().nextLong();
         if (id == 0) id = 1;
+        // Either opening may still be joined to another one (lit again elsewhere): that one becomes a normal portal.
+        unlink(a, shapeA.bottomLeft());
+        unlink(b, shapeB.bottomLeft());
         // The blocks first: the new portals are checked against them as they spawn.
         mark(a, shapeA, id);
         mark(b, shapeB, id);

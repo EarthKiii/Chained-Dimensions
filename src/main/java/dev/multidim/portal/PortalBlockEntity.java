@@ -4,6 +4,7 @@ import dev.multidim.chain.Chain;
 import dev.multidim.registry.ModRegistries;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -33,6 +34,9 @@ public class PortalBlockEntity extends BlockEntity {
      * block only frames it). Portals with another id are left over from an older link and get removed.
      */
     private long seeThrough;
+    /** The opening on the other side this one was last joined to, in the destination: found again, or rebuilt there. */
+    @Nullable
+    private FrameShape twin;
 
     public PortalBlockEntity(BlockPos pos, BlockState state) {
         super(ModRegistries.PORTAL_BE.get(), pos, state);
@@ -77,6 +81,17 @@ public class PortalBlockEntity extends BlockEntity {
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
 
+    @Nullable
+    public FrameShape twin() {
+        return twin;
+    }
+
+    public void setTwin(FrameShape twin) {
+        if (twin.equals(this.twin)) return;
+        this.twin = twin;
+        setChanged();
+    }
+
     public void setLink(ResourceKey<Level> link, ResourceKey<Level> destination, @Nullable ResourceLocation creatureItem, @Nullable ResourceLocation lootItem) {
         this.link = link;
         this.destination = destination;
@@ -93,6 +108,10 @@ public class PortalBlockEntity extends BlockEntity {
         if (creatureItem != null) tag.putString("creature_item", creatureItem.toString());
         if (lootItem != null) tag.putString("loot_item", lootItem.toString());
         if (seeThrough != 0) tag.putLong("see_through", seeThrough);
+        if (twin != null) {
+            BlockPos p = twin.bottomLeft();
+            tag.putIntArray("twin", new int[]{p.getX(), p.getY(), p.getZ(), twin.axis() == Direction.Axis.Z ? 1 : 0, twin.width(), twin.height()});
+        }
     }
 
     @Override
@@ -105,6 +124,8 @@ public class PortalBlockEntity extends BlockEntity {
         creatureItem = read(tag, "creature_item");
         lootItem = read(tag, "loot_item");
         seeThrough = tag.getLong("see_through");
+        int[] t = tag.getIntArray("twin");
+        twin = t.length == 6 ? new FrameShape(t[3] == 1 ? Direction.Axis.Z : Direction.Axis.X, new BlockPos(t[0], t[1], t[2]), t[4], t[5]) : null;
     }
 
     @Nullable

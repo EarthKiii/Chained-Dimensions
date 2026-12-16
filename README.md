@@ -10,7 +10,7 @@ Multidim has no list of supported mods. It reads each dimension's creatures, loo
 
 - **The chain.** After the End, the dimensions follow one another in an order drawn from the world seed. The same seed gives the same chain. The last dimension leads nowhere.
 - **Keys.** Each key is crafted from two things found in the current dimension: a creature drop (boss loot, or a mob drop of about 3% or less) and a rare chest item (found in about 3% of its chests). The key takes on the colours of both. It reads *Key to ???* until you craft it, so a list of keys doesn't give the chain away.
-- **Portals.** Build a frame from the dimension's chosen block, the way you would a Nether portal, and use the key inside it. The portal shimmers in the key's two colours and works both ways.
+- **Portals.** Build a frame from the dimension's chosen block, the way you would a Nether portal, and use the key inside it. The portal shimmers in the key's two colours and works both ways. The portal on the other side matches yours in size. If one side gets broken, going through the other side repairs and relights it where it stood.
 - **No shortcuts.** Other mods' portals into chained dimensions are sealed and won't light. Whatever you spend trying is given back.
 - **The Dimensional Atlas.** Every player gets one on joining. It shows the chain, each key's recipe with drop chances and where to look, and each portal's frame. Dimensions are revealed as you reach them.
 - **Advancements.** The *Dimensional Chain* tab follows your progress through your world's chain.
@@ -18,7 +18,7 @@ Multidim has no list of supported mods. It reads each dimension's creatures, loo
 
 ## Compatibility
 
-- **Immersive Portals:** Multidim's own portals become see-through. You can look into the next dimension through the frame and walk across with no loading screen. Lighting a frame builds its twin on the other side right away, at the same size, so the view lines up. Breaking either frame turns the other one back into a normal portal. Its own see-through portals keep working everywhere outside the chain. Any of them leading into a chained dimension (made with commands, datapacks or Dimension Stack) won't let anything through, so Multidim's portals stay the only way in.
+- **Immersive Portals:** Multidim's own portals become see-through. You can look into the next dimension through the frame and walk across with no loading screen. Lighting a frame builds its twin on the other side right away, at the same size, so the view lines up. Breaking either frame turns the other one back into a normal portal, until the broken side is lit again or repaired. Its own see-through portals keep working everywhere outside the chain. Any of them leading into a chained dimension (made with commands, datapacks or Dimension Stack) won't let anything through, so Multidim's portals stay the only way in.
 
 ## Configuration
 

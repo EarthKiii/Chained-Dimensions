@@ -1,5 +1,6 @@
 package dev.multidim.gametest;
 
+import net.minecraft.world.entity.animal.Pig;
 import dev.multidim.Multidim;
 import dev.multidim.chain.Chain;
 import dev.multidim.guide.PlayerProgress;
@@ -39,6 +40,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -279,6 +281,98 @@ public final class MultidimGameTests {
                 })
                 .thenExecute(() -> nether.getChunkSource().removeRegionTicket(TicketType.FORCED, twinChunk, 0, twinChunk))
                 .thenSucceed();
+    }
+
+    /**
+     * Going through a portal builds its twin at the same size; once that side is broken, going through again repairs
+     * and relights it in place instead of building another frame.
+     */
+    @GameTest(template = EMPTY)
+    public static void aLonePortalRepairsItsTwin(GameTestHelper helper) {
+        ServerLevel here = helper.getLevel();
+        ServerLevel nether = here.getServer().getLevel(Level.NETHER);
+        if (nether == null) throw new GameTestAssertException("no Nether");
+        Block frameBlock = endFrame(helper);
+        frame(helper, frameBlock, Direction.Axis.X, 3, 4, true);
+        FrameShape shape = find(helper, OPENING, frameBlock).orElseThrow(() -> new GameTestAssertException("frame not found"));
+        shape.fill(here, Level.NETHER, Level.NETHER); // a link of its own: other tests' portals nearby don't match
+
+        FrameShape twin = travel(here, shape, nether);
+        check(helper, twin.sameSize(shape), "the twin is " + twin + ", not the same size as " + shape);
+
+        // Break this side, then come back from the other side.
+        helper.setBlock(OPENING.west().above(), Blocks.AIR);
+        check(helper, FrameShape.ofPortal(here, shape.bottomLeft()).isEmpty(), "the portal here should have collapsed");
+        FrameShape back = travel(nether, twin, here);
+        check(helper, back.equals(shape), "coming back built " + back + " instead of repairing " + shape);
+        helper.assertBlockPresent(frameBlock, OPENING.west().above());
+        check(helper, travel(here, shape, nether).equals(twin), "going again found another twin");
+        helper.succeed();
+    }
+
+    /** Where a pig standing in {@code shape} would come out, as an opening on the other side. */
+    private static FrameShape travel(ServerLevel level, FrameShape shape, ServerLevel target) {
+        Pig pig = EntityType.PIG.create(level);
+        if (pig == null) throw new GameTestAssertException("no pig");
+        pig.moveTo(shape.center());
+        DimensionTransition transition = ((PortalBlock) ModRegistries.PORTAL.get()).getPortalDestination(level, pig, shape.bottomLeft());
+        if (transition == null || transition.newLevel() != target) throw new GameTestAssertException("no way through " + shape);
+        return FrameShape.ofPortal(target, BlockPos.containing(transition.pos()))
+                .orElseThrow(() -> new GameTestAssertException("no portal where " + shape + " leads: " + transition.pos()));
+    }
+
+    /**
+     * With Immersive Portals installed: a frame broken and lit again joins its old twin instead of building another,
+     * from either side. Passes trivially without the mod.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100)
+    public static void relightingFindsTheTwin(GameTestHelper helper) {
+        if (!SeeThrough.enabled()) {
+            helper.succeed();
+            return;
+        }
+        ServerLevel here = helper.getLevel();
+        ServerLevel nether = here.getServer().getLevel(Level.NETHER);
+        if (nether == null) throw new GameTestAssertException("no Nether");
+        Block frameBlock = endFrame(helper);
+        frame(helper, frameBlock, Direction.Axis.X, 2, 3, true);
+        FrameShape shape = find(helper, OPENING, frameBlock).orElseThrow(() -> new GameTestAssertException("frame not found"));
+        shape.fill(here, Level.END, Level.NETHER);
+        PortalTravel.linkSeeThrough(here, shape);
+        FrameShape twin = otherSide(here, shape, nether);
+
+        // Break this side and light it again.
+        helper.setBlock(OPENING.west().above(), Blocks.AIR);
+        check(helper, FrameShape.ofPortal(here, shape.bottomLeft()).isEmpty(), "the portal here should have collapsed");
+        helper.setBlock(OPENING.west().above(), frameBlock);
+        shape.fill(here, Level.END, Level.NETHER);
+        PortalTravel.linkSeeThrough(here, shape);
+        FrameShape again = otherSide(here, shape, nether);
+        check(helper, again.bottomLeft().equals(twin.bottomLeft()), "lighting again built " + again + " instead of joining " + twin);
+
+        // Break the twin and light it again: it joins this side.
+        BlockPos twinFrame = twin.bottomLeft().relative(FrameShape.rightOf(twin.axis()).getOpposite()).above();
+        BlockState twinFrameState = nether.getBlockState(twinFrame);
+        nether.setBlockAndUpdate(twinFrame, Blocks.AIR.defaultBlockState());
+        check(helper, FrameShape.ofPortal(nether, twin.bottomLeft()).isEmpty(), "the twin should have collapsed");
+        nether.setBlockAndUpdate(twinFrame, twinFrameState);
+        twin.fill(nether, Level.END, here.dimension());
+        PortalTravel.linkSeeThrough(nether, twin);
+        FrameShape back = otherSide(nether, twin, here);
+        check(helper, back.bottomLeft().equals(shape.bottomLeft()), "lighting the twin again built " + back + " instead of joining " + shape);
+        helper.succeed();
+    }
+
+    /** The opening the see-through faces of {@code shape} lead to. */
+    private static FrameShape otherSide(ServerLevel level, FrameShape shape, ServerLevel target) {
+        List<Entity> faces = seeThroughFaces(level, shape);
+        if (faces.isEmpty()) throw new GameTestAssertException("no see-through faces at " + shape);
+        try {
+            Vec3 dest = (Vec3) faces.get(0).getClass().getMethod("getDestPos").invoke(faces.get(0));
+            return FrameShape.ofPortal(target, BlockPos.containing(dest)).orElseThrow(() -> new GameTestAssertException("no portal at " + dest));
+        } catch (ReflectiveOperationException e) {
+            throw new GameTestAssertException("can't read the destination: " + e);
+        }
     }
 
     private static List<Entity> seeThroughFaces(ServerLevel level, FrameShape shape) {

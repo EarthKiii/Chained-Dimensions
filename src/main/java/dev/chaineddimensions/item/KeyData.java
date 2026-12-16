@@ -22,7 +22,7 @@ public record KeyData(ResourceLocation source, ResourceLocation target, Resource
             ResourceLocation.CODEC.fieldOf("target").forGetter(KeyData::target),
             ResourceLocation.CODEC.fieldOf("creature_item").forGetter(KeyData::creatureItem),
             ResourceLocation.CODEC.fieldOf("loot_item").forGetter(KeyData::lootItem),
-            Codec.INT.optionalFieldOf("tier", 1).forGetter(KeyData::tier)
+            Codec.INT.fieldOf("tier").forGetter(KeyData::tier)
     ).apply(i, KeyData::new));
 
     public static final StreamCodec<ByteBuf, KeyData> STREAM_CODEC = StreamCodec.composite(

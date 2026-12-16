@@ -84,7 +84,7 @@ public final class PoolStore {
             if (!root.has("format") || root.get("format").getAsInt() != FORMAT) {
                 Path old = path.resolveSibling("dimensions.v1.json");
                 Files.move(path, old, StandardCopyOption.REPLACE_EXISTING);
-                ChainedDimensions.LOGGER.warn("{} was in an older format: moved to {}, detecting candidates again", path, old.getFileName());
+                ChainedDimensions.LOGGER.warn("{} is not in the current format: moved to {}, detecting candidates again", path, old.getFileName());
                 return map;
             }
             JsonObject dims = root.getAsJsonObject("dimensions");

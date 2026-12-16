@@ -1,6 +1,5 @@
 package dev.chaineddimensions.portal;
 
-import dev.chaineddimensions.chain.Chain;
 import dev.chaineddimensions.registry.ModRegistries;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -24,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class PortalBlockEntity extends BlockEntity {
     @Nullable
     private ResourceKey<Level> link;
-    /** Where this portal leads. Null on portals made before this was stored: see {@link #destination(Level)}. */
+    /** Where this portal leads. */
     @Nullable
     private ResourceKey<Level> destination;
     @Nullable
@@ -47,12 +46,9 @@ public class PortalBlockEntity extends BlockEntity {
         return link;
     }
 
-    /** Where this portal leads from {@code here}: the stored destination, or for older portals the other end of its link. */
     @Nullable
-    public ResourceKey<Level> destination(ResourceKey<Level> here) {
-        if (destination != null) return destination;
-        if (link == null) return null;
-        return here.equals(link) ? Chain.next(link).orElse(null) : link;
+    public ResourceKey<Level> destination() {
+        return destination;
     }
 
     @Nullable

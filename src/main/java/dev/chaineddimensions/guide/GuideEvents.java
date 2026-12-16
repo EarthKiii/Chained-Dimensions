@@ -2,7 +2,6 @@ package dev.chaineddimensions.guide;
 
 import dev.chaineddimensions.Config;
 import dev.chaineddimensions.registry.ModRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
@@ -11,8 +10,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class GuideEvents {
-    private static final String RECEIVED_TAG = "chained_dimensions_received_guide";
-
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
         // The handler body only runs on clients, so the client-only screen class is never loaded on a server.
         event.registrar("1")
@@ -45,12 +42,7 @@ public final class GuideEvents {
         Player player = event.getEntity();
         if (player instanceof net.minecraft.server.level.ServerPlayer sp) visit(sp, sp.level().dimension().location());
         if (!Config.GIVE_GUIDE_ON_JOIN.get()) return;
-        // The old flag lived in the persistent data, which is lost on death: read it once, then keep the attachment.
-        CompoundTag data = player.getPersistentData();
-        if (PlayerProgress.of(player).receivedGuide() || data.getBoolean(RECEIVED_TAG)) {
-            if (!PlayerProgress.of(player).receivedGuide()) PlayerProgress.markGuideReceived(player);
-            return;
-        }
+        if (PlayerProgress.of(player).receivedGuide()) return;
         PlayerProgress.markGuideReceived(player);
         ItemStack guide = new ItemStack(ModRegistries.GUIDE.get());
         if (!player.getInventory().add(guide)) player.drop(guide, false);

@@ -44,7 +44,7 @@ public final class PortalTravel {
         Optional<FrameShape> shape = FrameShape.ofPortal(from, pos);
         if (shape.isEmpty()) return null;
         ResourceKey<Level> here = from.dimension();
-        ResourceKey<Level> targetKey = be.destination(here);
+        ResourceKey<Level> targetKey = be.destination();
         if (targetKey == null || targetKey.equals(here)) return null;
         ServerLevel target = from.getServer().getLevel(targetKey);
         if (target == null) return null;
@@ -69,7 +69,7 @@ public final class PortalTravel {
     public static void linkSeeThrough(ServerLevel from, FrameShape shape) {
         if (!SeeThrough.enabled() || !(from.getBlockEntity(shape.bottomLeft()) instanceof PortalBlockEntity be) || be.link() == null) return;
         ResourceKey<Level> here = from.dimension();
-        ResourceKey<Level> targetKey = be.destination(here);
+        ResourceKey<Level> targetKey = be.destination();
         if (targetKey == null || targetKey.equals(here)) return;
         ServerLevel target = from.getServer().getLevel(targetKey);
         if (target == null) return;
@@ -110,7 +110,7 @@ public final class PortalTravel {
 
     private static boolean isTwin(ServerLevel level, BlockPos pos, ResourceKey<Level> link, ResourceKey<Level> back) {
         return level.getWorldBorder().isWithinBounds(pos) && level.getBlockEntity(pos) instanceof PortalBlockEntity be
-                && link.equals(be.link()) && back.equals(be.destination(level.dimension()));
+                && link.equals(be.link()) && back.equals(be.destination());
     }
 
     /** Where to look on the other side: the scaled position, inside the border and the usable height. */

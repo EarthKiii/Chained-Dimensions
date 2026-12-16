@@ -63,7 +63,7 @@ public class WorldMaterials extends SavedData {
             MaterialPools pool = pools.get(key);
             if (p == null || pool == null || !stillValid(p, pool, key.location())) continue;
             if (usedFrames.contains(p.frame) || usedItems.contains(p.creature.item()) || usedItems.contains(p.loot.item())) continue;
-            // Same items, but take source and chance from the current pools (older saves had no chance).
+            // Same items, but take source and chance from the current pools (they may have been edited).
             Pick fresh = new Pick(current(pool.creatureDrops(), p.creature), current(pool.rareLoot(), p.loot), p.frame);
             if (!fresh.equals(p)) {
                 picks.put(key.location(), fresh);
@@ -149,8 +149,8 @@ public class WorldMaterials extends SavedData {
             ResourceLocation frame = ResourceLocation.tryParse(t.getString("frame"));
             if (id == null || creature == null || loot == null || frame == null || t.getString("frame").isEmpty()) continue;
             data.picks.put(id, new Pick(
-                    new Candidate(creature, t.getString("creature_source"), t.contains("creature_chance") ? t.getDouble("creature_chance") : -1),
-                    new Candidate(loot, t.getString("loot_source"), t.contains("loot_chance") ? t.getDouble("loot_chance") : -1),
+                    new Candidate(creature, t.getString("creature_source"), t.getDouble("creature_chance")),
+                    new Candidate(loot, t.getString("loot_source"), t.getDouble("loot_chance")),
                     frame));
         }
         return data;

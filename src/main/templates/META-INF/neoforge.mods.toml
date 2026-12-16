@@ -7,6 +7,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 logoFile="multidim_logo.png"
+authors="EarthKiii"
 description='''
 Chains every modded dimension into one linear progression after the End, different for every world seed.
 Each next dimension is reached with a key crafted from a creature drop and a rare chest item of the current one,

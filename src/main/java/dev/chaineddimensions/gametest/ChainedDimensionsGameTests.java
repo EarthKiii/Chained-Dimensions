@@ -44,6 +44,7 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import dev.chaineddimensions.chest.ChestLoot;
+import dev.chaineddimensions.chest.DimensionalChestStructure;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -525,6 +526,18 @@ public final class ChainedDimensionsGameTests {
                 .getHolderOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(ChainedDimensions.MODID, "dimensional_chest"))));
         var inEnd = end.getChunkSource().getGenerator().findNearestMapStructure(end, chests, BlockPos.ZERO, 24, false);
         check(helper, inEnd != null, "no dimensional chest found near the End's main island");
+        // Each dimension picks its own candidate chunks: two dimensions must not share their layout.
+        int same = 0, either = 0;
+        for (int cx = 0; cx < 32; cx++) {
+            for (int cz = 0; cz < 32; cz++) {
+                ChunkPos chunk = new ChunkPos(cx, cz);
+                boolean a = DimensionalChestStructure.chosen(DimensionalChestStructure.random(42L, Level.END.location(), chunk), 0.25F);
+                boolean b = DimensionalChestStructure.chosen(DimensionalChestStructure.random(42L, Level.NETHER.location(), chunk), 0.25F);
+                if (a || b) either++;
+                if (a && b) same++;
+            }
+        }
+        check(helper, either > 0 && same * 2 < either, "two dimensions share their chests' layout (" + same + " of " + either + ")");
         var inOverworld = overworld.getChunkSource().getGenerator().findNearestMapStructure(overworld, chests, BlockPos.ZERO, 12, false);
         check(helper, inOverworld == null, "a dimensional chest was found in the Overworld, which is not in the chain");
         helper.succeed();

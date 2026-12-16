@@ -1,5 +1,6 @@
 {
   "type": "chained_dimensions:dimensional_chest",
+  "chance": 0.25,
   "biomes": {
     "type": "neoforge:any"
   },

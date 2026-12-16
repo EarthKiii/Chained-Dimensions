@@ -19,7 +19,7 @@ public final class GuideEvents {
                 .playToClient(GuidePayload.TYPE, GuidePayload.STREAM_CODEC,
                         (payload, ctx) -> ctx.enqueueWork(() -> dev.multidim.client.ClientAccess.openGuide(payload)))
                 .playToClient(ChainSyncPayload.TYPE, ChainSyncPayload.STREAM_CODEC,
-                        (payload, ctx) -> ctx.enqueueWork(() -> KnownChain.set(payload.entries(), payload.lightAnywhere())));
+                        (payload, ctx) -> ctx.enqueueWork(() -> KnownChain.set(payload.entries(), payload.lightAnywhere(), payload.revealAll())));
     }
 
     /** Sends the current chain to every online player (after a reload), for their creative tab. */

@@ -226,9 +226,9 @@ public class GuideScreen extends Screen {
         g.drawString(font, "+", rx + 18, y + 4, SOFT, false);
         slot(g, b, rx + 26, y, hintLines(b, lootHint));
         g.drawString(font, "=", rx + 44, y + 4, SOFT, false);
-        // The key's own name would give away an undiscovered destination.
-        slot(g, key, rx + 52, y, to.discovered() || key.isEmpty() ? List.of()
-                : List.of(Component.translatable("item.multidim.key.to", UNKNOWN)));
+        // Named once its destination is discovered; until then the key reads "Key to ???" like any unrevealed key.
+        if (to.discovered()) KeyItem.reveal(key);
+        slot(g, key, rx + 52, y, List.of());
         y += 22;
 
         y = ingredient(g, x, y, a, creatureHint);

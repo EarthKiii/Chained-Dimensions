@@ -28,6 +28,10 @@ public final class RecipeViewers {
     public static List<Component> info(KnownChain.Step step) {
         Block frame = frame(step);
         Component frameName = frame == Blocks.AIR ? Component.literal("?") : frame.getName();
+        if (!KeyItem.revealAll) {
+            // Every key is listed: naming its dimensions would give the chain away.
+            return List.of(Component.translatable(KnownChain.lightAnywhere() ? "info.multidim.key_hidden_anywhere" : "info.multidim.key_hidden", frameName));
+        }
         Component to = KeyItem.dimensionName(step.to().dimensionId());
         return List.of(KnownChain.lightAnywhere()
                 ? Component.translatable("info.multidim.key_anywhere", frameName, to)

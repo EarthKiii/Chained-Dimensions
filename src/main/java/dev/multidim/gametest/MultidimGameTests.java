@@ -2,6 +2,8 @@ package dev.multidim.gametest;
 
 import dev.multidim.Multidim;
 import dev.multidim.chain.Chain;
+import dev.multidim.item.KeyData;
+import dev.multidim.item.KeyItem;
 import dev.multidim.portal.FrameShape;
 import dev.multidim.portal.PortalBlock;
 import dev.multidim.portal.SealedPortals;
@@ -16,6 +18,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -160,7 +167,46 @@ public final class MultidimGameTests {
         helper.succeed();
     }
 
+    // ------------------------------------------------------------------ key names
+
+    @GameTest(template = EMPTY)
+    public static void keyIsHiddenUntilCrafted(GameTestHelper helper) {
+        ItemStack key = testKey();
+        check(helper, "???".equals(nameArgument(key)), "an uncrafted key shows its destination: " + nameArgument(key));
+        key.getItem().onCraftedPostProcess(key, helper.getLevel());
+        check(helper, !"???".equals(nameArgument(key)), "a crafted key still reads ???");
+        check(helper, KeyItem.isRevealed(key.copy()), "a copy of a revealed key lost its name");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void revealChainShowsEveryKey(GameTestHelper helper) {
+        boolean before = KeyItem.revealAll;
+        try {
+            KeyItem.revealAll = true;
+            check(helper, !"???".equals(nameArgument(testKey())), "revealChain did not show the key's destination");
+        } finally {
+            KeyItem.revealAll = before;
+        }
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private static ItemStack testKey() {
+        ItemStack key = new ItemStack(ModRegistries.KEY.get());
+        key.set(ModRegistries.KEY_DATA.get(), new KeyData(Level.END.location(), Level.OVERWORLD.location(),
+                BuiltInRegistries.ITEM.getKey(Items.DRAGON_BREATH), BuiltInRegistries.ITEM.getKey(Items.ELYTRA)));
+        return key;
+    }
+
+    /** The destination shown in "Key to %s" (the server has no mod translations, so read the argument). */
+    private static String nameArgument(ItemStack key) {
+        Component name = key.getHoverName();
+        if (!(name.getContents() instanceof TranslatableContents t) || t.getArgs().length == 0) return name.getString();
+        Object arg = t.getArgs()[0];
+        return arg instanceof Component c ? c.getString() : String.valueOf(arg);
+    }
 
     /** Builds a frame around an opening of {@code width} x {@code height} whose bottom-left block is {@link #OPENING}. */
     private static void frame(GameTestHelper helper, Block block, Direction.Axis axis, int width, int height, boolean corners) {

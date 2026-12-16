@@ -65,6 +65,11 @@ public final class ModRegistries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<KeyData>> KEY_DATA =
             COMPONENTS.registerComponentType("key_data", b -> b.persistent(KeyData.CODEC).networkSynchronized(KeyData.STREAM_CODEC));
 
+    /** Marks a key whose names are shown: it was crafted, or has lit a portal. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.minecraft.util.Unit>> KEY_REVEALED =
+            COMPONENTS.registerComponentType("key_revealed", b -> b.persistent(net.minecraft.util.Unit.CODEC)
+                    .networkSynchronized(net.minecraft.network.codec.StreamCodec.unit(net.minecraft.util.Unit.INSTANCE)));
+
     public static final DeferredItem<KeyItem> KEY = ITEMS.register("key", () -> new KeyItem(new Item.Properties().durability(64)));
 
     public static final DeferredItem<GuideItem> GUIDE = ITEMS.register("guide", () -> new GuideItem(new Item.Properties().stacksTo(1)));

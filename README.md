@@ -9,7 +9,7 @@ Multidim has no list of supported mods. It reads each dimension's creatures, loo
 ## How it works
 
 - **The chain.** After the End, the dimensions follow one another in an order drawn from the world seed. The same seed gives the same chain. The last dimension leads nowhere.
-- **Keys.** Each key is crafted from two things found in the current dimension: a creature drop (boss loot, or a mob drop of about 3% or less) and a rare chest item (found in about 3% of its chests). The key takes on the colours of both.
+- **Keys.** Each key is crafted from two things found in the current dimension: a creature drop (boss loot, or a mob drop of about 3% or less) and a rare chest item (found in about 3% of its chests). The key takes on the colours of both. It reads *Key to ???* until you craft it, so a list of keys doesn't give the chain away.
 - **Portals.** Build a frame from the dimension's chosen block, the way you would a Nether portal, and use the key inside it. The portal shimmers in the key's two colours and works both ways.
 - **No shortcuts.** Other mods' portals into chained dimensions are sealed and won't light. Whatever you spend trying is given back.
 - **The Dimensional Atlas.** Every player gets one on joining. It shows the chain, each key's recipe with drop chances and where to look, and each portal's frame. Dimensions are revealed as you reach them.
@@ -23,7 +23,7 @@ Multidim has no list of supported mods. It reads each dimension's creatures, loo
 | Option | Default | What it does |
 |---|---|---|
 | `dimensionBlacklist` | empty | Dimensions left out of the chain. Their portals keep working. |
-| `revealChain` | false | Show the whole chain in the Atlas and the advancements from the start. |
+| `revealChain` | false | Show the whole chain from the start: in the Atlas, the advancements, and every key's name. |
 | `lightAnywhere` | false | Let a key light its portal in any dimension. |
 | `sealForeignPortals` | true | Seal other mods' portals into chained dimensions. |
 | `extraSealedPortals` | empty | More portal blocks or entities to seal. |

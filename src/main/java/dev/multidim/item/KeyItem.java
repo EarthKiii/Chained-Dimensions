@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -25,8 +26,22 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
-/** Used like flint and steel on a frame of the source dimension's block, in the source dimension (or the next one). */
+/**
+ * Used like flint and steel on a frame of the source dimension's block, in the source dimension (or the next one).
+ * <p>
+ * A key reads "Key to ???" until it is revealed: crafting it or lighting a portal with it marks that stack, which then
+ * keeps its real name wherever it goes. So the creative tab and recipe viewers, which list every key, don't give the
+ * chain away.
+ */
 public class KeyItem extends Item {
+    private static final Component UNKNOWN = Component.literal("???");
+
+    /**
+     * The revealChain option: every key shows its names. Set by the server when the chain is built, and on clients
+     * from the server's chain sync (one JVM in single player, where both agree).
+     */
+    public static volatile boolean revealAll;
+
     public KeyItem(Properties properties) {
         super(properties);
     }
@@ -41,16 +56,16 @@ public class KeyItem extends Item {
         if (data == null) return fail(player, Component.translatable("message.multidim.key.blank"));
 
         ResourceKey<Level> source = ResourceKey.create(Registries.DIMENSION, data.source());
-        if (!Chain.contains(source)) return fail(player, Component.translatable("message.multidim.key.unknown", dimensionName(data.source())));
+        if (!Chain.contains(source)) return fail(player, Component.translatable("message.multidim.key.unknown", shownName(stack, data.source())));
         Optional<ResourceKey<Level>> next = Chain.next(source);
         if (next.isEmpty()) return fail(player, Component.translatable("message.multidim.key.last"));
         ResourceKey<Level> here = level.dimension();
         if (!Config.LIGHT_ANYWHERE.get() && !here.equals(source) && !here.equals(next.get())) {
             return fail(player, Component.translatable("message.multidim.key.wrong_dimension",
-                    dimensionName(source.location()), dimensionName(next.get().location())));
+                    shownName(stack, source.location()), shownName(stack, next.get().location())));
         }
         DimensionProfile profile = Chain.profile(source);
-        if (profile == null || profile.frameBlock() == null) return fail(player, Component.translatable("message.multidim.key.unknown", dimensionName(data.source())));
+        if (profile == null || profile.frameBlock() == null) return fail(player, Component.translatable("message.multidim.key.unknown", shownName(stack, data.source())));
 
         BlockPos inside = ctx.getClickedPos().relative(ctx.getClickedFace());
         Optional<FrameShape> shape = FrameShape.find(level, inside, profile.frame());
@@ -62,6 +77,7 @@ public class KeyItem extends Item {
         shape.get().fill(level, source, destination);
         level.playSound(null, inside, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, 0.8F);
         level.playSound(null, inside, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
+        reveal(stack); // this key's holder has now seen where it goes
         if (player != null) stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(ctx.getHand()));
         return InteractionResult.CONSUME;
     }
@@ -71,17 +87,36 @@ public class KeyItem extends Item {
         return InteractionResult.FAIL;
     }
 
+    /** Crafting a key reveals it: by a player (result slot, shift-click included) or by a Crafter. */
+    @Override
+    public void onCraftedPostProcess(ItemStack stack, Level level) {
+        reveal(stack);
+    }
+
     @Override
     public Component getName(ItemStack stack) {
         KeyData data = stack.get(ModRegistries.KEY_DATA.get());
-        return data == null ? super.getName(stack) : Component.translatable("item.multidim.key.to", dimensionName(data.target()));
+        return data == null ? super.getName(stack) : Component.translatable("item.multidim.key.to", shownName(stack, data.target()));
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         KeyData data = stack.get(ModRegistries.KEY_DATA.get());
-        if (data == null) return;
+        if (data == null || !isRevealed(stack)) return;
         tooltip.add(Component.translatable("tooltip.multidim.key.from", dimensionName(data.source())).withStyle(ChatFormatting.GRAY));
+    }
+
+    public static boolean isRevealed(ItemStack stack) {
+        return revealAll || stack.has(ModRegistries.KEY_REVEALED.get());
+    }
+
+    public static void reveal(ItemStack stack) {
+        if (stack.has(ModRegistries.KEY_DATA.get())) stack.set(ModRegistries.KEY_REVEALED.get(), Unit.INSTANCE);
+    }
+
+    /** The dimension's name, or "???" if this key is not revealed. */
+    private static Component shownName(ItemStack stack, ResourceLocation id) {
+        return isRevealed(stack) ? dimensionName(id) : UNKNOWN;
     }
 
     /** "twilightforest:twilight_forest" -> "Twilight Forest", unless a translation exists. */

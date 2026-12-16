@@ -66,6 +66,7 @@ public final class MultidimCommand {
 
     private static int giveKey(CommandSourceStack src, ServerLevel level) throws CommandSyntaxException {
         ItemStack key = Chain.makeKey(level.dimension());
+        dev.multidim.item.KeyItem.reveal(key);
         if (key.isEmpty()) {
             src.sendFailure(Component.literal("No key for " + level.dimension().location() + " (not in the chain, last, or materials incomplete)"));
             return 0;

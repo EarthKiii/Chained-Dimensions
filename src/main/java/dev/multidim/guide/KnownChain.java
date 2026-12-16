@@ -1,6 +1,7 @@
 package dev.multidim.guide;
 
 import dev.multidim.item.KeyData;
+import dev.multidim.item.KeyItem;
 import dev.multidim.registry.ModRegistries;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,14 +16,16 @@ public final class KnownChain {
     private static volatile List<GuidePayload.Entry> entries = List.of();
     private static volatile boolean lightAnywhere;
 
-    public static void set(List<GuidePayload.Entry> chain, boolean anywhere) {
+    public static void set(List<GuidePayload.Entry> chain, boolean anywhere, boolean revealAll) {
         entries = List.copyOf(chain);
         lightAnywhere = anywhere;
+        KeyItem.revealAll = revealAll;
     }
 
     public static void clear() {
         entries = List.of();
         lightAnywhere = false;
+        KeyItem.revealAll = false;
     }
 
     /** The server's lightAnywhere option: portals can be lit in any dimension. */

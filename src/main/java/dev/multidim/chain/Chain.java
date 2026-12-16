@@ -61,6 +61,7 @@ public final class Chain {
         server.overworld().getDataStorage().save();
         SealedPortals.rebuild(server);
         dev.multidim.advancement.ChainAdvancements.refresh(server);
+        dev.multidim.item.KeyItem.revealAll = Config.REVEAL_CHAIN.get();
         profiles.forEach((key, p) -> {
             if (next(key).isPresent()) {
                 Multidim.LOGGER.info("  {}: creature={}, loot={}, frame={}", key.location(), p.creatureDrop(), p.rareLoot(), p.frameBlock());

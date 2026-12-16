@@ -9,16 +9,17 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /** Server -> client on join: this world's chain and materials, so the creative tab can offer its keys. */
-public record ChainSyncPayload(List<GuidePayload.Entry> entries, boolean lightAnywhere) implements CustomPacketPayload {
+public record ChainSyncPayload(List<GuidePayload.Entry> entries, boolean lightAnywhere, boolean revealAll) implements CustomPacketPayload {
     public static final Type<ChainSyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Multidim.MODID, "chain_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ChainSyncPayload> STREAM_CODEC = StreamCodec.composite(
             GuidePayload.Entry.STREAM_CODEC.apply(ByteBufCodecs.list()), ChainSyncPayload::entries,
             ByteBufCodecs.BOOL, ChainSyncPayload::lightAnywhere,
+            ByteBufCodecs.BOOL, ChainSyncPayload::revealAll,
             ChainSyncPayload::new);
 
     public static ChainSyncPayload current() {
-        return new ChainSyncPayload(GuidePayload.chainEntries(), dev.multidim.Config.LIGHT_ANYWHERE.get());
+        return new ChainSyncPayload(GuidePayload.chainEntries(), dev.multidim.Config.LIGHT_ANYWHERE.get(), dev.multidim.Config.REVEAL_CHAIN.get());
     }
 
     @Override

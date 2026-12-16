@@ -20,7 +20,7 @@ public class MultidimEmiPlugin implements EmiPlugin {
     @Override
     public void register(EmiRegistry registry) {
         // Keys differ by their data, so each one is its own entry.
-        registry.setDefaultComparison(ModRegistries.KEY.get(), Comparison.compareComponents());
+        registry.setDefaultComparison(ModRegistries.KEY.get(), Comparison.compareData(s -> s.getItemStack().get(ModRegistries.KEY_DATA.get())));
         // The index may already hold keys from the creative tab: list each key once, after the atlas.
         registry.removeEmiStacks(s -> s.getItemStack().is(ModRegistries.KEY.get()));
         EmiStack after = EmiStack.of(ModRegistries.GUIDE.get());

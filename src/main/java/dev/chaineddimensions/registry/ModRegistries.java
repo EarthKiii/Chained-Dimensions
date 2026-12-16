@@ -1,5 +1,10 @@
 package dev.chaineddimensions.registry;
 
+import dev.chaineddimensions.chest.DimensionalChestPiece;
+import dev.chaineddimensions.chest.DimensionalChestStructure;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+
 import com.google.common.collect.ImmutableSet;
 import dev.chaineddimensions.ChainedDimensions;
 import dev.chaineddimensions.guide.GuideItem;
@@ -49,7 +54,8 @@ public final class ModRegistries {
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ID);
-    public static final DeferredRegister<net.minecraft.world.level.levelgen.feature.Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, ID);
+    public static final DeferredRegister<StructureType<?>> STRUCTURE_TYPES = DeferredRegister.create(Registries.STRUCTURE_TYPE, ID);
+    public static final DeferredRegister<StructurePieceType> STRUCTURE_PIECES = DeferredRegister.create(Registries.STRUCTURE_PIECE, ID);
 
     public static final DeferredBlock<PortalBlock> PORTAL = BLOCKS.register("portal", () -> new PortalBlock(
             BlockBehaviour.Properties.of()
@@ -76,8 +82,11 @@ public final class ModRegistries {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.chaineddimensions.chest.DimensionalChestBlockEntity>> DIMENSIONAL_CHEST_BE =
             BLOCK_ENTITIES.register("dimensional_chest", () -> BlockEntityType.Builder.of(dev.chaineddimensions.chest.DimensionalChestBlockEntity::new, DIMENSIONAL_CHEST.get()).build(null));
 
-    public static final DeferredHolder<net.minecraft.world.level.levelgen.feature.Feature<?>, dev.chaineddimensions.chest.DimensionalChestFeature> DIMENSIONAL_CHEST_FEATURE =
-            FEATURES.register("dimensional_chest", dev.chaineddimensions.chest.DimensionalChestFeature::new);
+    public static final DeferredHolder<StructureType<?>, StructureType<DimensionalChestStructure>> DIMENSIONAL_CHEST_STRUCTURE =
+            STRUCTURE_TYPES.register("dimensional_chest", () -> () -> DimensionalChestStructure.CODEC);
+
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> DIMENSIONAL_CHEST_PIECE =
+            STRUCTURE_PIECES.register("dimensional_chest", () -> DimensionalChestPiece::new);
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<KeyData>> KEY_DATA =
             COMPONENTS.registerComponentType("key_data", b -> b.persistent(KeyData.CODEC).networkSynchronized(KeyData.STREAM_CODEC));
@@ -130,7 +139,8 @@ public final class ModRegistries {
         TABS.register(modBus);
         ATTACHMENTS.register(modBus);
         PARTICLES.register(modBus);
-        FEATURES.register(modBus);
+        STRUCTURE_TYPES.register(modBus);
+        STRUCTURE_PIECES.register(modBus);
     }
 
     private ModRegistries() {}

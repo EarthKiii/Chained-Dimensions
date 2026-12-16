@@ -3,9 +3,12 @@ package dev.chaineddimensions.chest;
 import dev.chaineddimensions.chain.Chain;
 import dev.chaineddimensions.chain.WorldMaterials;
 import dev.chaineddimensions.profile.Candidate;
+import dev.chaineddimensions.profile.DimensionProfile;
 import dev.chaineddimensions.profile.MaterialPools;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
@@ -17,7 +20,8 @@ import net.minecraft.world.level.Level;
 
 /**
  * A dimensional chest's contents: the dimension's best loot, from the same candidates as its key's ingredients (its own
- * mod's items): 2 or 3 rare creature drops and 2 or 3 rare chest items, in random slots.
+ * mod's items): 2 or 3 rare creature drops and 2 or 3 rare chest items, in random slots. The two items its key is made
+ * from are left out; if its own mod has nothing else, the rest of the dimension's candidates are used.
  */
 public final class ChestLoot {
     public static final int MIN_EACH = 2, MAX_EACH = 3;
@@ -25,9 +29,12 @@ public final class ChestLoot {
     public static void fill(NonNullList<ItemStack> slots, ResourceKey<Level> dimension, RandomSource random) {
         MaterialPools pools = Chain.pools(dimension);
         if (pools == null) return;
+        DimensionProfile profile = Chain.profile(dimension);
+        Set<Item> recipe = new HashSet<>();
+        if (profile != null) recipe.addAll(List.of(profile.creatureItem(), profile.lootItem()));
         List<ItemStack> loot = new ArrayList<>();
-        loot.addAll(pick(WorldMaterials.ownMod(pools.creatureDrops(), dimension.location()), random));
-        loot.addAll(pick(WorldMaterials.ownMod(pools.rareLoot(), dimension.location()), random));
+        loot.addAll(pick(choices(pools.creatureDrops(), dimension, recipe), random));
+        loot.addAll(pick(choices(pools.rareLoot(), dimension, recipe), random));
 
         List<Integer> free = new ArrayList<>();
         for (int i = 0; i < slots.size(); i++) {
@@ -39,13 +46,23 @@ public final class ChestLoot {
         }
     }
 
-    /** 2 or 3 of the candidates, different ones while there are enough. */
-    private static List<ItemStack> pick(List<Candidate> candidates, RandomSource random) {
+    /** The pool's items from the dimension's own mod that aren't in its key's recipe, else all its other items. */
+    private static List<Item> choices(List<Candidate> pool, ResourceKey<Level> dimension, Set<Item> recipe) {
+        List<Item> own = items(WorldMaterials.ownMod(pool, dimension.location()), recipe);
+        return own.isEmpty() ? items(pool, recipe) : own;
+    }
+
+    private static List<Item> items(List<Candidate> candidates, Set<Item> recipe) {
         List<Item> items = new ArrayList<>();
         for (Candidate c : candidates) {
             Item item = BuiltInRegistries.ITEM.get(c.item());
-            if (item != Items.AIR && !items.contains(item)) items.add(item);
+            if (item != Items.AIR && !recipe.contains(item) && !items.contains(item)) items.add(item);
         }
+        return items;
+    }
+
+    /** 2 or 3 of the items, different ones while there are enough. */
+    private static List<ItemStack> pick(List<Item> items, RandomSource random) {
         List<ItemStack> picked = new ArrayList<>();
         if (items.isEmpty()) return picked;
         int count = MIN_EACH + random.nextInt(MAX_EACH - MIN_EACH + 1);

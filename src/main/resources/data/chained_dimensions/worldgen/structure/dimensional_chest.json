@@ -1,0 +1,9 @@
+{
+  "type": "chained_dimensions:dimensional_chest",
+  "biomes": {
+    "type": "neoforge:any"
+  },
+  "spawn_overrides": {},
+  "step": "top_layer_modification",
+  "terrain_adaptation": "none"
+}

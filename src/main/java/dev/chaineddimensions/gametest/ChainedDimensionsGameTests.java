@@ -39,6 +39,12 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.HolderSet;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import dev.chaineddimensions.chest.ChestLoot;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
@@ -476,23 +482,51 @@ public final class ChainedDimensionsGameTests {
         check(helper, key.getDamageValue() == 1, "unlocking should cost the key 1 durability, not " + key.getDamageValue());
 
         MaterialPools pools = Chain.pools(Level.END);
-        if (pools != null) {
-            List<ResourceLocation> creature = pools.creatureDrops().stream().map(Candidate::item).toList();
-            List<ResourceLocation> rare = pools.rareLoot().stream().map(Candidate::item).toList();
-            int fromCreatures = 0, fromChests = 0;
+        DimensionProfile profile = Chain.profile(Level.END);
+        if (pools != null && profile != null) {
+            List<Item> recipe = List.of(profile.creatureItem(), profile.lootItem());
+            // Each list gives 2 or 3 items, or none when its only items are the key's ingredients.
+            int expectedMin = 0, expectedMax = 0;
+            for (List<Candidate> pool : List.of(pools.creatureDrops(), pools.rareLoot())) {
+                if (pool.stream().anyMatch(c -> !recipe.contains(BuiltInRegistries.ITEM.get(c.item())))) {
+                    expectedMin += ChestLoot.MIN_EACH;
+                    expectedMax += ChestLoot.MAX_EACH;
+                }
+            }
+            List<ResourceLocation> all = new ArrayList<>();
+            pools.creatureDrops().forEach(c -> all.add(c.item()));
+            pools.rareLoot().forEach(c -> all.add(c.item()));
+            int total = 0;
             for (int i = 0; i < chest.getContainerSize(); i++) {
                 ItemStack stack = chest.getItem(i);
                 if (stack.isEmpty()) continue;
                 ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                if (creature.contains(id)) fromCreatures++;
-                else if (rare.contains(id)) fromChests++;
-                else throw new GameTestAssertException("the chest holds " + id + ", not loot of the End");
+                if (!all.contains(id)) throw new GameTestAssertException("the chest holds " + id + ", not loot of the End");
+                if (recipe.contains(stack.getItem())) throw new GameTestAssertException("the chest holds " + id + ", an ingredient of its key");
+                total++;
             }
-            // An item in both lists counts once, so allow for it.
-            int total = fromCreatures + fromChests;
-            check(helper, total >= 4 && total <= 6, "the chest holds " + total + " items, expected 4 to 6");
+            check(helper, total >= expectedMin && total <= expectedMax,
+                    "the chest holds " + total + " items, expected " + expectedMin + " to " + expectedMax);
         }
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.succeed();
+    }
+
+    /** Chests are structures: /locate finds them in a chain dimension with a key, and nowhere else. */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void dimensionalChestsCanBeLocated(GameTestHelper helper) {
+        ServerLevel overworld = helper.getLevel().getServer().overworld();
+        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+        if (end == null || !Chain.hasKey(Level.END)) {
+            helper.succeed();
+            return;
+        }
+        HolderSet<Structure> chests = HolderSet.direct(overworld.registryAccess().registryOrThrow(Registries.STRUCTURE)
+                .getHolderOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(ChainedDimensions.MODID, "dimensional_chest"))));
+        var inEnd = end.getChunkSource().getGenerator().findNearestMapStructure(end, chests, BlockPos.ZERO, 24, false);
+        check(helper, inEnd != null, "no dimensional chest found near the End's main island");
+        var inOverworld = overworld.getChunkSource().getGenerator().findNearestMapStructure(overworld, chests, BlockPos.ZERO, 12, false);
+        check(helper, inOverworld == null, "a dimensional chest was found in the Overworld, which is not in the chain");
         helper.succeed();
     }
 

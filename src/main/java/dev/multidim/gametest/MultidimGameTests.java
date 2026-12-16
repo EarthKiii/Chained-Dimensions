@@ -1,0 +1,203 @@
+package dev.multidim.gametest;
+
+import dev.multidim.Multidim;
+import dev.multidim.chain.Chain;
+import dev.multidim.portal.FrameShape;
+import dev.multidim.portal.PortalBlock;
+import dev.multidim.portal.SealedPortals;
+import dev.multidim.profile.DimensionProfile;
+import dev.multidim.registry.ModRegistries;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * In-game tests: run them with {@code gradlew runGameTestServer}. Only enabled where the
+ * {@code neoforge.enabledGameTestNamespaces} property names this mod (the dev runs), never in a normal game.
+ */
+@GameTestHolder(Multidim.MODID)
+@PrefixGameTestTemplate(false)
+public final class MultidimGameTests {
+    private static final String EMPTY = "empty";
+    /** Bottom-left block of every test frame's opening, relative to the test area. */
+    private static final BlockPos OPENING = new BlockPos(2, 2, 4);
+
+    // ------------------------------------------------------------------ frame shape
+
+    @GameTest(template = EMPTY)
+    public static void smallestFrameIsFound(GameTestHelper helper) {
+        frame(helper, Blocks.STONE_BRICKS, Direction.Axis.X, 2, 3, true);
+        FrameShape shape = find(helper, OPENING.above(), Blocks.STONE_BRICKS)
+                .orElseThrow(() -> new GameTestAssertException("a 2x3 frame was not found"));
+        check(helper, shape.axis() == Direction.Axis.X && shape.width() == 2 && shape.height() == 3, "wrong shape " + shape);
+        check(helper, shape.bottomLeft().equals(helper.absolutePos(OPENING)), "wrong corner " + shape);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void largerFrameAlongZIsFound(GameTestHelper helper) {
+        frame(helper, Blocks.STONE_BRICKS, Direction.Axis.Z, 3, 4, true);
+        FrameShape shape = find(helper, OPENING.above(2).south(), Blocks.STONE_BRICKS)
+                .orElseThrow(() -> new GameTestAssertException("a 3x4 frame along Z was not found"));
+        check(helper, shape.axis() == Direction.Axis.Z && shape.width() == 3 && shape.height() == 4, "wrong shape " + shape);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void cornersAreOptional(GameTestHelper helper) {
+        frame(helper, Blocks.STONE_BRICKS, Direction.Axis.X, 2, 3, false);
+        check(helper, find(helper, OPENING, Blocks.STONE_BRICKS).isPresent(), "a frame without corners was not found");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void frameWithAGapIsRejected(GameTestHelper helper) {
+        frame(helper, Blocks.STONE_BRICKS, Direction.Axis.X, 2, 3, true);
+        helper.setBlock(OPENING.west().above(), Blocks.AIR);
+        check(helper, find(helper, OPENING, Blocks.STONE_BRICKS).isEmpty(), "a frame with a missing side block was accepted");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void frameOfAnotherBlockIsRejected(GameTestHelper helper) {
+        frame(helper, Blocks.STONE_BRICKS, Direction.Axis.X, 2, 3, true);
+        check(helper, find(helper, OPENING, Blocks.COBBLESTONE).isEmpty(), "a stone brick frame counted as cobblestone");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void mixedFrameIsRejected(GameTestHelper helper) {
+        frame(helper, Blocks.STONE_BRICKS, Direction.Axis.X, 2, 3, true);
+        helper.setBlock(OPENING.east(2).above(), Blocks.COBBLESTONE);
+        check(helper, find(helper, OPENING, Blocks.STONE_BRICKS).isEmpty(), "a frame with a foreign block was accepted");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void blockedOpeningIsRejected(GameTestHelper helper) {
+        frame(helper, Blocks.STONE_BRICKS, Direction.Axis.X, 2, 3, true);
+        helper.setBlock(OPENING.east().above(2), Blocks.DIRT);
+        check(helper, find(helper, OPENING, Blocks.STONE_BRICKS).isEmpty(), "a frame with a block inside was accepted");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void tooShortFrameIsRejected(GameTestHelper helper) {
+        frame(helper, Blocks.STONE_BRICKS, Direction.Axis.X, 2, 2, true);
+        check(helper, find(helper, OPENING, Blocks.STONE_BRICKS).isEmpty(), "a 2x2 opening was accepted");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void fillPlacesLinkedPortal(GameTestHelper helper) {
+        Block frameBlock = endFrame(helper);
+        frame(helper, frameBlock, Direction.Axis.X, 2, 3, true);
+        FrameShape shape = find(helper, OPENING, frameBlock).orElseThrow(() -> new GameTestAssertException("frame not found"));
+        shape.fill(helper.getLevel(), Level.END, Level.END);
+        for (BlockPos p : opening(Direction.Axis.X, 2, 3)) {
+            helper.assertBlockPresent(ModRegistries.PORTAL.get(), p);
+            helper.assertBlockProperty(p, PortalBlock.AXIS, Direction.Axis.X);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void portalCollapsesWhenFrameBreaks(GameTestHelper helper) {
+        Block frameBlock = endFrame(helper);
+        frame(helper, frameBlock, Direction.Axis.X, 2, 3, true);
+        find(helper, OPENING, frameBlock).orElseThrow(() -> new GameTestAssertException("frame not found"))
+                .fill(helper.getLevel(), Level.END, Level.END);
+        helper.setBlock(OPENING.west().above(), Blocks.AIR);
+        helper.succeedWhen(() -> opening(Direction.Axis.X, 2, 3).forEach(p -> helper.assertBlockNotPresent(ModRegistries.PORTAL.get(), p)));
+    }
+
+    // ------------------------------------------------------------------ blocking
+
+    @GameTest(template = EMPTY)
+    public static void sealedPortalBlockCannotBePlaced(GameTestHelper helper) {
+        try {
+            SealedPortals.sealForTesting(Set.of(Blocks.NETHER_PORTAL), Set.of());
+            helper.setBlock(OPENING, Blocks.NETHER_PORTAL);
+            helper.assertBlockNotPresent(Blocks.NETHER_PORTAL, OPENING);
+        } finally {
+            SealedPortals.rebuild(helper.getLevel().getServer());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void sealedPortalEntityCannotJoin(GameTestHelper helper) {
+        try {
+            SealedPortals.sealForTesting(Set.of(), Set.of(EntityType.ARMOR_STAND));
+            helper.spawn(EntityType.ARMOR_STAND, OPENING);
+            helper.assertEntityNotPresent(EntityType.ARMOR_STAND);
+        } finally {
+            SealedPortals.rebuild(helper.getLevel().getServer());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void vanillaPortalsAreNeverSealed(GameTestHelper helper) {
+        SealedPortals.rebuild(helper.getLevel().getServer());
+        for (Block b : List.of(Blocks.NETHER_PORTAL, Blocks.END_PORTAL, Blocks.END_GATEWAY)) {
+            check(helper, !SealedPortals.isSealed(b), b + " is sealed");
+        }
+        helper.setBlock(OPENING, Blocks.NETHER_PORTAL);
+        helper.assertBlockPresent(Blocks.NETHER_PORTAL, OPENING);
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /** Builds a frame around an opening of {@code width} x {@code height} whose bottom-left block is {@link #OPENING}. */
+    private static void frame(GameTestHelper helper, Block block, Direction.Axis axis, int width, int height, boolean corners) {
+        Direction right = FrameShape.rightOf(axis);
+        for (int w = -1; w <= width; w++) {
+            for (int h = -1; h <= height; h++) {
+                boolean sideW = w == -1 || w == width, sideH = h == -1 || h == height;
+                if (!sideW && !sideH) continue;
+                if (sideW && sideH && !corners) continue;
+                helper.setBlock(OPENING.above(h).relative(right, w), block);
+            }
+        }
+    }
+
+    private static List<BlockPos> opening(Direction.Axis axis, int width, int height) {
+        Direction right = FrameShape.rightOf(axis);
+        List<BlockPos> list = new ArrayList<>();
+        for (int w = 0; w < width; w++) {
+            for (int h = 0; h < height; h++) list.add(OPENING.above(h).relative(right, w));
+        }
+        return list;
+    }
+
+    private static Optional<FrameShape> find(GameTestHelper helper, BlockPos inside, Block frame) {
+        return FrameShape.find(helper.getLevel(), helper.absolutePos(inside), frame);
+    }
+
+    /** The End's frame block in this world: portals linked to the End only stand in a frame of it. */
+    private static Block endFrame(GameTestHelper helper) {
+        DimensionProfile profile = Chain.profile(Level.END);
+        if (profile == null || profile.frameBlock() == null) throw new GameTestAssertException("the End has no frame block");
+        return profile.frame();
+    }
+
+    private static void check(GameTestHelper helper, boolean condition, String message) {
+        if (!condition) throw new GameTestAssertException(message);
+    }
+
+    private MultidimGameTests() {}
+}

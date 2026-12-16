@@ -80,6 +80,12 @@ public final class SealedPortals {
         }
     }
 
+    /** For the game tests only: seals exactly these (call {@link #rebuild} to go back to the real sets). */
+    public static void sealForTesting(Set<Block> testBlocks, Set<EntityType<?>> testEntities) {
+        blocks = Set.copyOf(testBlocks);
+        entities = Set.copyOf(testEntities);
+    }
+
     public static void clear() {
         blocks = Set.of();
         entities = Set.of();

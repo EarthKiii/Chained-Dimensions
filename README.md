@@ -1,10 +1,10 @@
-# Multidim
+# Chained Dimensions
 
 **Every dimension mod you install becomes one step of a single journey.**
 
 The Overworld, the Nether and the End stay exactly as they are. Beyond the End, every other dimension in your pack is lined up into one chain, and each world seed lines them up differently. To reach the next dimension, you craft its key from what the current one hides, then build a portal from one of its blocks.
 
-Multidim has no list of supported mods. It reads each dimension's creatures, loot tables and terrain from the game itself, so it works with whatever you install.
+Chained Dimensions has no list of supported mods. It reads each dimension's creatures, loot tables and terrain from the game itself, so it works with whatever you install.
 
 ## How it works
 
@@ -18,11 +18,11 @@ Multidim has no list of supported mods. It reads each dimension's creatures, loo
 
 ## Compatibility
 
-- **Immersive Portals:** Multidim's own portals become see-through. You can look into the next dimension through the frame and walk across with no loading screen. Lighting a frame builds its twin on the other side right away, at the same size, so the view lines up. Breaking either frame turns the other one back into a normal portal, until the broken side is lit again or repaired. Its own see-through portals keep working everywhere outside the chain. Any of them leading into a chained dimension (made with commands, datapacks or Dimension Stack) won't let anything through, so Multidim's portals stay the only way in.
+- **Immersive Portals:** Chained Dimensions's own portals become see-through. You can look into the next dimension through the frame and walk across with no loading screen. Lighting a frame builds its twin on the other side right away, at the same size, so the view lines up. Breaking either frame turns the other one back into a normal portal, until the broken side is lit again or repaired. Its own see-through portals keep working everywhere outside the chain. Any of them leading into a chained dimension (made with commands, datapacks or Dimension Stack) won't let anything through, so Chained Dimensions's portals stay the only way in.
 
 ## Configuration
 
-`config/multidim-common.toml`:
+`config/chained_dimensions-common.toml`:
 
 | Option | Default | What it does |
 |---|---|---|
@@ -37,16 +37,16 @@ Multidim has no list of supported mods. It reads each dimension's creatures, loo
 | `creativeBypass` | true | Let players in creative or spectator mode enter chained dimensions with commands (`/tp`, `/execute in`). |
 | `giveGuideOnJoin` | true | Give each player an Atlas on their first join. |
 
-The candidate materials of each dimension are written to `config/multidim/dimensions.json` the first time it is detected. Edit that file to change them.
+The candidate materials of each dimension are written to `config/chained_dimensions/dimensions.json` the first time it is detected. Edit that file to change them.
 
 ## Commands
 
 All commands need operator permission (level 2).
 
-- `/multidim chain`: show this world's chain and materials.
-- `/multidim reload`: reload the candidates from `dimensions.json`.
-- `/multidim reroll`: draw this world's materials again.
-- `/multidim key <dimension>`: give the key that leads out of a dimension.
+- `/chained_dimensions chain`: show this world's chain and materials.
+- `/chained_dimensions reload`: reload the candidates from `dimensions.json`.
+- `/chained_dimensions reroll`: draw this world's materials again.
+- `/chained_dimensions key <dimension>`: give the key that leads out of a dimension.
 
 ## Requirements
 
@@ -61,4 +61,4 @@ gradlew runGameTestServer  # in-game tests
 
 ## License
 
-Multidim is licensed under the [GNU Lesser General Public License v3.0](COPYING.LESSER), which builds on the [GNU General Public License v3.0](COPYING). You can use it in modpacks, build mods on top of it, and redistribute it. If you publish a modified version of Multidim itself, keep it under the LGPL, publish its source, and credit the original.
+Chained Dimensions is licensed under the [GNU Lesser General Public License v3.0](COPYING.LESSER), which builds on the [GNU General Public License v3.0](COPYING). You can use it in modpacks, build mods on top of it, and redistribute it. If you publish a modified version of Chained Dimensions itself, keep it under the LGPL, publish its source, and credit the original.

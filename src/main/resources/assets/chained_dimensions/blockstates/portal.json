@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=x": { "model": "chained_dimensions:block/portal_ns" },
+    "axis=z": { "model": "chained_dimensions:block/portal_ew" }
+  }
+}

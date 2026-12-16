@@ -1,7 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "multidim:item/key_bow",
-    "layer1": "multidim:item/key_blade"
-  }
-}

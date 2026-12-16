@@ -1,29 +1,27 @@
 package dev.multidim.mixin;
 
 import dev.multidim.compat.ImmersivePortals;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Immersive Portals (optional): its portals ask {@code canTeleportEntity} before every crossing, so refuse there the
- * ones that lead into a chained dimension. {@code @Pseudo}: skipped when the mod is not installed, and nothing of it is
- * needed to compile.
+ * ones that lead into a chained dimension.
+ * <p>
+ * This patches the mod's internals, not an API, so it must never break the game: {@code @Pseudo} skips it when the
+ * mod is absent, {@code require = 0} skips it if a version no longer has this method, and the portal's destination is
+ * looked up at run time ({@link ImmersivePortals#destination}) instead of through a shadow that would fail to apply.
  */
 @Pseudo
 @Mixin(targets = "qouteall.imm_ptl.core.portal.Portal")
 public abstract class ImmersivePortalMixin {
-    @Shadow
-    public abstract ResourceKey<Level> getDestDim();
-
-    @Inject(method = "canTeleportEntity(Lnet/minecraft/world/entity/Entity;)Z", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "canTeleportEntity(Lnet/minecraft/world/entity/Entity;)Z", at = @At("HEAD"), cancellable = true, require = 0)
     private void multidim$keepChainClosed(Entity entity, CallbackInfoReturnable<Boolean> cir) {
-        if (!ImmersivePortals.mayCross((Entity) (Object) this, getDestDim(), entity)) cir.setReturnValue(false);
+        Entity portal = (Entity) (Object) this;
+        if (!ImmersivePortals.mayCross(portal, ImmersivePortals.destination(portal), entity)) cir.setReturnValue(false);
     }
 }

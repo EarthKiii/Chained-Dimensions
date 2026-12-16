@@ -1,10 +1,15 @@
 package dev.multidim.compat;
 
+import dev.multidim.Multidim;
 import dev.multidim.chain.Chain;
 import dev.multidim.guide.KnownChain;
 import dev.multidim.item.KeyItem;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nullable;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -18,6 +23,11 @@ import net.minecraft.world.level.Level;
  * player's seamless teleport, on the client.
  */
 public final class ImmersivePortals {
+    /** How to read the destination of each portal class (empty handle: this version has no known way). */
+    private static final Map<Class<?>, MethodHandle> DESTINATION = new ConcurrentHashMap<>();
+    private static final MethodHandle NONE = MethodHandles.constant(Object.class, null);
+    private static volatile boolean warned;
+
     /** Last tick each player was told, so standing in a portal doesn't spam the message. */
     private static final Map<Entity, Long> LAST_MESSAGE = new WeakHashMap<>();
 
@@ -36,6 +46,39 @@ public final class ImmersivePortals {
             }
         }
         return false;
+    }
+
+    /**
+     * The dimension a portal leads to: its {@code getDestDim()} method, else its {@code dimensionTo} field, else null
+     * (then the portal is let through, and a warning says the compat no longer recognises this version).
+     */
+    @Nullable
+    @SuppressWarnings("unchecked")
+    public static ResourceKey<Level> destination(Entity portal) {
+        MethodHandle handle = DESTINATION.computeIfAbsent(portal.getClass(), ImmersivePortals::findDestination);
+        try {
+            Object value = handle.invoke(portal);
+            return value instanceof ResourceKey<?> key ? (ResourceKey<Level>) key : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static MethodHandle findDestination(Class<?> type) {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        try {
+            return lookup.findVirtual(type, "getDestDim", MethodType.methodType(ResourceKey.class)).asType(MethodType.methodType(Object.class, Object.class));
+        } catch (ReflectiveOperationException ignored) {
+        }
+        try {
+            return lookup.findGetter(type, "dimensionTo", ResourceKey.class).asType(MethodType.methodType(Object.class, Object.class));
+        } catch (ReflectiveOperationException ignored) {
+        }
+        if (!warned) {
+            warned = true;
+            Multidim.LOGGER.warn("Immersive Portals compat: can't read where {} portals lead in this version; they are not checked", type.getName());
+        }
+        return MethodHandles.dropArguments(NONE, 0, Object.class);
     }
 
     /** The server knows the chain; a client knows what the server sent it. */

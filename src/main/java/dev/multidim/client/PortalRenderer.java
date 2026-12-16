@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,8 +26,6 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class PortalRenderer implements BlockEntityRenderer<PortalBlockEntity> {
     public static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Multidim.MODID, "block/portal");
-    /** Colours for portals that have no ingredients stored. */
-    private static final int DEFAULT_A = 0x7A3CFF, DEFAULT_B = 0x3CC8FF;
     private static final float NEAR = 6 / 16F, FAR = 10 / 16F;
 
     /** Wave settings: speed in radians per second, spatial frequency in radians per block. */
@@ -40,8 +37,8 @@ public class PortalRenderer implements BlockEntityRenderer<PortalBlockEntity> {
         if (!state.hasProperty(PortalBlock.AXIS) || be.getLevel() == null) return;
         Direction.Axis axis = state.getValue(PortalBlock.AXIS);
 
-        int colorA = be.creatureItem() == null ? DEFAULT_A : DominantColors.of(BuiltInRegistries.ITEM.get(be.creatureItem()));
-        int colorB = be.lootItem() == null ? DEFAULT_B : DominantColors.of(BuiltInRegistries.ITEM.get(be.lootItem()));
+        int[] colors = dev.multidim.portal.PortalColors.of(be);
+        int colorA = colors[0], colorB = colors[1];
         float time = ((be.getLevel().getGameTime() % 72000L) + partialTick) / 20F;
 
         TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(TEXTURE);

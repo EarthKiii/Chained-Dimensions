@@ -15,6 +15,8 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import dev.multidim.portal.PortalColors;
 
 @EventBusSubscriber(modid = Multidim.MODID, value = Dist.CLIENT)
 public final class MultidimClient {
@@ -39,6 +41,12 @@ public final class MultidimClient {
     public static void clientSetup(FMLClientSetupEvent event) {
         // Leaving a world forgets its chain, so the creative tab doesn't offer another world's keys.
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> KnownChain.clear());
+        PortalColors.itemColor = id -> DominantColors.of(BuiltInRegistries.ITEM.get(id));
+    }
+
+    @SubscribeEvent
+    public static void particles(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(ModRegistries.PORTAL_PARTICLE.get(), ChainPortalParticle.Provider::new);
     }
 
     @SubscribeEvent

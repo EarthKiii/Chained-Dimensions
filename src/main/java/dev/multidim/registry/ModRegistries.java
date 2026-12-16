@@ -24,6 +24,11 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.PushReaction;
 import java.util.function.Supplier;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -42,6 +47,7 @@ public final class ModRegistries {
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, ID);
     public static final DeferredRegister<PoiType> POI_TYPES = DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, ID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+    public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ID);
 
     public static final DeferredBlock<PortalBlock> PORTAL = BLOCKS.register("portal", () -> new PortalBlock(
@@ -69,6 +75,20 @@ public final class ModRegistries {
     public static final DeferredHolder<PoiType, PoiType> PORTAL_POI = POI_TYPES.register("portal",
             () -> new PoiType(ImmutableSet.copyOf(PORTAL.get().getStateDefinition().getPossibleStates()), 0, 1));
 
+    /** Portal particle, tinted with one of the portal's two colours. */
+    public static final DeferredHolder<ParticleType<?>, ParticleType<ColorParticleOption>> PORTAL_PARTICLE = PARTICLES.register("portal",
+            () -> new ParticleType<ColorParticleOption>(false) {
+                @Override
+                public MapCodec<ColorParticleOption> codec() {
+                    return ColorParticleOption.codec(this);
+                }
+
+                @Override
+                public StreamCodec<? super RegistryFriendlyByteBuf, ColorParticleOption> streamCodec() {
+                    return ColorParticleOption.streamCodec(this);
+                }
+            });
+
     /** Per-player progress: atlas received, dimensions visited. Kept through death. */
     public static final Supplier<AttachmentType<PlayerProgress>> PROGRESS = ATTACHMENTS.register("progress",
             () -> AttachmentType.builder(() -> PlayerProgress.EMPTY).serialize(PlayerProgress.CODEC).copyOnDeath().build());
@@ -92,6 +112,7 @@ public final class ModRegistries {
         POI_TYPES.register(modBus);
         TABS.register(modBus);
         ATTACHMENTS.register(modBus);
+        PARTICLES.register(modBus);
     }
 
     private ModRegistries() {}

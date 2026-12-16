@@ -6,7 +6,8 @@ import dev.multidim.profile.DimensionProfile;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
+import dev.multidim.registry.ModRegistries;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -125,15 +126,29 @@ public class PortalBlock extends Block implements EntityBlock, Portal {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        int[] colors = PortalColors.of(level.getBlockEntity(pos));
         if (random.nextInt(100) == 0) {
+            // The hum is pitched by the colour: warm hues sound low, cold hues high. Each colour has its own note.
+            float hue = PortalColors.hue(colors[random.nextInt(2)]);
+            float pitch = hue < 0 ? 1.0F : 0.6F + 0.8F * hue;
             level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, SoundEvents.PORTAL_AMBIENT, SoundSource.BLOCKS,
-                    0.5F, random.nextFloat() * 0.4F + 0.8F, false);
+                    0.5F, pitch + (random.nextFloat() - 0.5F) * 0.1F, false);
         }
-        for (int i = 0; i < 3; i++) {
-            double x = pos.getX() + random.nextDouble();
-            double y = pos.getY() + random.nextDouble();
-            double z = pos.getZ() + random.nextDouble();
-            level.addParticle(ParticleTypes.REVERSE_PORTAL, x, y, z, (random.nextFloat() - 0.5) * 0.2, (random.nextFloat() - 0.5) * 0.2, (random.nextFloat() - 0.5) * 0.2);
+        boolean alongX = state.getValue(AXIS) == Direction.Axis.X;
+        for (int i = 0; i < 4; i++) {
+            // Like the Nether portal: particles start beside the portal and drift into it.
+            double x = pos.getX() + random.nextDouble(), y = pos.getY() + random.nextDouble(), z = pos.getZ() + random.nextDouble();
+            double dx = (random.nextFloat() - 0.5) * 0.5, dy = (random.nextFloat() - 0.5) * 0.5, dz = (random.nextFloat() - 0.5) * 0.5;
+            int side = random.nextInt(2) * 2 - 1;
+            if (alongX) {
+                z = pos.getZ() + 0.5 + 0.25 * side;
+                dz = random.nextFloat() * 2.0F * side;
+            } else {
+                x = pos.getX() + 0.5 + 0.25 * side;
+                dx = random.nextFloat() * 2.0F * side;
+            }
+            int color = PortalColors.lerp(colors[0], colors[1], random.nextFloat());
+            level.addParticle(ColorParticleOption.create(ModRegistries.PORTAL_PARTICLE.get(), 0xFF000000 | color), x, y, z, dx, dy, dz);
         }
     }
 }

@@ -36,5 +36,7 @@
   "advancement.multidim.key.description": "Craft a Dimensional Key",
   "advancement.multidim.enter.description": "Step %2$s of %3$s: reach %1$s",
   "advancement.multidim.last.title": "End of the Line",
-  "advancement.multidim.last.description": "Reach %s, the last dimension of the chain"
+  "advancement.multidim.last.description": "Reach %s, the last dimension of the chain",
+  "info.multidim.key": "Build a frame of %s and use this key inside it, in %s. The portal leads to %s, and back.",
+  "info.multidim.key_anywhere": "Build a frame of %s anywhere and use this key inside it. The portal leads to %s, and back."
 }

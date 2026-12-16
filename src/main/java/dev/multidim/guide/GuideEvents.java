@@ -3,9 +3,9 @@ package dev.multidim.guide;
 import dev.multidim.Config;
 import dev.multidim.registry.ModRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -19,21 +19,27 @@ public final class GuideEvents {
                 .playToClient(GuidePayload.TYPE, GuidePayload.STREAM_CODEC,
                         (payload, ctx) -> ctx.enqueueWork(() -> dev.multidim.client.ClientAccess.openGuide(payload)))
                 .playToClient(ChainSyncPayload.TYPE, ChainSyncPayload.STREAM_CODEC,
-                        (payload, ctx) -> ctx.enqueueWork(() -> KnownChain.set(payload.entries())));
+                        (payload, ctx) -> ctx.enqueueWork(() -> KnownChain.set(payload.entries(), payload.lightAnywhere())));
     }
 
     /** Sends the current chain to every online player (after a reload), for their creative tab. */
     public static void syncAll(net.minecraft.server.MinecraftServer server) {
-        ChainSyncPayload payload = new ChainSyncPayload(GuidePayload.chainEntries());
+        ChainSyncPayload payload = ChainSyncPayload.current();
         server.getPlayerList().getPlayers().forEach(p -> PacketDistributor.sendToPlayer(p, payload));
     }
 
-    /** Sends the chain (for the creative tab's keys) and gives the atlas once per player, on their first join. */
+    /**
+     * Sends the chain (for the creative tab and recipe viewers) on join and after /reload. This event comes just before
+     * the recipes are sent, so JEI and EMI already know the chain when they load them.
+     */
+    public static void onDatapackSync(OnDatapackSyncEvent event) {
+        ChainSyncPayload payload = ChainSyncPayload.current();
+        event.getRelevantPlayers().forEach(p -> PacketDistributor.sendToPlayer(p, payload));
+    }
+
+    /** Remembers where the player is, and gives the atlas once per player, on their first join. */
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         Player player = event.getEntity();
-        if (player instanceof ServerPlayer serverPlayer) {
-            PacketDistributor.sendToPlayer(serverPlayer, new ChainSyncPayload(GuidePayload.chainEntries()));
-        }
         PlayerProgress.visit(player, player.level().dimension().location());
         if (!Config.GIVE_GUIDE_ON_JOIN.get()) return;
         // The old flag lived in the persistent data, which is lost on death: read it once, then keep the attachment.

@@ -13,19 +13,35 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class KnownChain {
     private static volatile List<GuidePayload.Entry> entries = List.of();
+    private static volatile boolean lightAnywhere;
 
-    public static void set(List<GuidePayload.Entry> chain) {
+    public static void set(List<GuidePayload.Entry> chain, boolean anywhere) {
         entries = List.copyOf(chain);
+        lightAnywhere = anywhere;
     }
 
     public static void clear() {
         entries = List.of();
+        lightAnywhere = false;
     }
+
+    /** The server's lightAnywhere option: portals can be lit in any dimension. */
+    public static boolean lightAnywhere() {
+        return lightAnywhere;
+    }
+
+    /** One step of the chain: the key from {@code from} to {@code to}, and what it is made of. */
+    public record Step(GuidePayload.Entry from, GuidePayload.Entry to, ItemStack key, ResourceLocation creature, ResourceLocation loot) {}
 
     /** One key per step of the chain whose materials are set up, in chain order. */
     public static List<ItemStack> keys() {
+        return steps().stream().map(Step::key).toList();
+    }
+
+    /** Every step of the chain whose materials are set up, in chain order. */
+    public static List<Step> steps() {
         List<GuidePayload.Entry> chain = entries;
-        List<ItemStack> keys = new ArrayList<>();
+        List<Step> steps = new ArrayList<>();
         for (int i = 0; i + 1 < chain.size(); i++) {
             GuidePayload.Entry from = chain.get(i), to = chain.get(i + 1);
             ResourceLocation source = ResourceLocation.tryParse(from.dimension()), target = ResourceLocation.tryParse(to.dimension());
@@ -33,9 +49,9 @@ public final class KnownChain {
             if (source == null || target == null || creature == null || loot == null) continue;
             ItemStack key = new ItemStack(ModRegistries.KEY.get());
             key.set(ModRegistries.KEY_DATA.get(), new KeyData(source, target, creature, loot));
-            keys.add(key);
+            steps.add(new Step(from, to, key, creature, loot));
         }
-        return keys;
+        return steps;
     }
 
     private KnownChain() {}

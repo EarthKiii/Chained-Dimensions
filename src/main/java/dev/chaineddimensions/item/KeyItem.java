@@ -41,7 +41,7 @@ import net.minecraft.world.level.Level;
  * {@link #SPEED_PER_TIER} attack speed for each step of the chain ({@link KeyData#tier()}, 1 for the End's key).
  */
 public class KeyItem extends SwordItem {
-    public static final float DAMAGE_PER_TIER = 1.0F;
+    public static final float DAMAGE_PER_TIER = 1.5F;
     public static final float SPEED_PER_TIER = 0.2F;
     /** A netherite sword's modifiers: 3 + the tier's 4 damage (8 shown), and -2.4 speed (1.6 shown). */
     private static final float BASE_DAMAGE = 3.0F, BASE_SPEED = -2.4F;

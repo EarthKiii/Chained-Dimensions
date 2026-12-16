@@ -395,7 +395,7 @@ public final class ChainedDimensionsGameTests {
 
     // ------------------------------------------------------------------ keys as weapons
 
-    /** A key is a netherite sword, plus 1 attack damage and 0.2 attack speed per tier. */
+    /** A key is a netherite sword, plus 1.5 attack damage and 0.2 attack speed per tier. */
     @GameTest(template = EMPTY)
     public static void keyStatsGrowWithTier(GameTestHelper helper) {
         for (int tier : new int[]{1, 3}) {
@@ -404,7 +404,7 @@ public final class ChainedDimensionsGameTests {
             key.set(ModRegistries.KEY_DATA.get(), new KeyData(data.source(), data.target(), data.creatureItem(), data.lootItem(), tier));
             double damage = modifier(key, Attributes.ATTACK_DAMAGE), speed = modifier(key, Attributes.ATTACK_SPEED);
             // Shown in the tooltip as 1 + damage and 4 + speed: 8 and 1.6 for a netherite sword.
-            check(helper, Math.abs(damage - (7 + tier)) < 1e-6, "tier " + tier + " damage modifier is " + damage);
+            check(helper, Math.abs(damage - (7 + 1.5 * tier)) < 1e-6, "tier " + tier + " damage modifier is " + damage);
             check(helper, Math.abs(speed - (-2.4 + 0.2 * tier)) < 1e-6, "tier " + tier + " speed modifier is " + speed);
         }
         ItemStack key = testKey();

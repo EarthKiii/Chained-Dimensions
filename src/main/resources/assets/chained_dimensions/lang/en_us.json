@@ -38,5 +38,8 @@
   "advancement.chained_dimensions.last.title": "End of the Line",
   "advancement.chained_dimensions.last.description": "Reach %s, the last dimension of the chain",
   "info.chained_dimensions.key": "Build a frame of %s and use this key inside it, in %s. The portal leads to %s, and back. It is also a sword, stronger the further along the chain it leads.",
-  "info.chained_dimensions.key_anywhere": "Build a frame of %s anywhere and use this key inside it. The portal leads to %s, and back. It is also a sword, stronger the further along the chain it leads."
+  "info.chained_dimensions.key_anywhere": "Build a frame of %s anywhere and use this key inside it. The portal leads to %s, and back. It is also a sword, stronger the further along the chain it leads.",
+  "block.chained_dimensions.dimensional_chest": "Dimensional Chest",
+  "container.chained_dimensions.chest": "%s Chest",
+  "message.chained_dimensions.chest.locked": "Locked: it opens with the %s Key"
 }

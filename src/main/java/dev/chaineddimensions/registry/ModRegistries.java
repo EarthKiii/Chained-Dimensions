@@ -49,6 +49,7 @@ public final class ModRegistries {
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ID);
+    public static final DeferredRegister<net.minecraft.world.level.levelgen.feature.Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, ID);
 
     public static final DeferredBlock<PortalBlock> PORTAL = BLOCKS.register("portal", () -> new PortalBlock(
             BlockBehaviour.Properties.of()
@@ -61,6 +62,22 @@ public final class ModRegistries {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PortalBlockEntity>> PORTAL_BE =
             BLOCK_ENTITIES.register("portal", () -> BlockEntityType.Builder.of(PortalBlockEntity::new, PORTAL.get()).build(null));
+
+    /** Locked until its dimension's key is used on it; no item: found in the world only. */
+    public static final DeferredBlock<dev.chaineddimensions.chest.DimensionalChestBlock> DIMENSIONAL_CHEST = BLOCKS.register("dimensional_chest",
+            () -> new dev.chaineddimensions.chest.DimensionalChestBlock(BlockBehaviour.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.WOOD)
+                    .strength(2.5F)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.chaineddimensions.chest.DimensionalChestBlockEntity>> DIMENSIONAL_CHEST_BE =
+            BLOCK_ENTITIES.register("dimensional_chest", () -> BlockEntityType.Builder.of(dev.chaineddimensions.chest.DimensionalChestBlockEntity::new, DIMENSIONAL_CHEST.get()).build(null));
+
+    public static final DeferredHolder<net.minecraft.world.level.levelgen.feature.Feature<?>, dev.chaineddimensions.chest.DimensionalChestFeature> DIMENSIONAL_CHEST_FEATURE =
+            FEATURES.register("dimensional_chest", dev.chaineddimensions.chest.DimensionalChestFeature::new);
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<KeyData>> KEY_DATA =
             COMPONENTS.registerComponentType("key_data", b -> b.persistent(KeyData.CODEC).networkSynchronized(KeyData.STREAM_CODEC));
@@ -113,6 +130,7 @@ public final class ModRegistries {
         TABS.register(modBus);
         ATTACHMENTS.register(modBus);
         PARTICLES.register(modBus);
+        FEATURES.register(modBus);
     }
 
     private ModRegistries() {}

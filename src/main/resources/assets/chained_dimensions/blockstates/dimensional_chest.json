@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "chained_dimensions:block/dimensional_chest"
+    }
+  }
+}

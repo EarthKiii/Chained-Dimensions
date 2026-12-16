@@ -34,6 +34,7 @@ public final class ChainedDimensionsClient {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModRegistries.PORTAL_BE.get(), ctx -> new PortalRenderer());
+        event.registerBlockEntityRenderer(ModRegistries.DIMENSIONAL_CHEST_BE.get(), DimensionalChestRenderer::new);
     }
 
     /** In-game (not mod-loading) client listeners go on the game bus. */

@@ -30,8 +30,10 @@ import net.minecraft.world.level.Level;
  * Overworld -> Nether -> End stays vanilla and is not part of this list (except the End as its start).
  */
 public final class Chain {
-    private static List<ResourceKey<Level>> order = List.of();
-    private static Map<ResourceKey<Level>, DimensionProfile> profiles = Map.of();
+    private static volatile List<ResourceKey<Level>> order = List.of();
+    private static volatile Map<ResourceKey<Level>, DimensionProfile> profiles = Map.of();
+    /** Each dimension's candidate materials: the draw takes one of each, the dimensional chests several. */
+    private static volatile Map<ResourceKey<Level>, MaterialPools> pools = Map.of();
 
     public static void init(MinecraftServer server) {
         Set<ResourceLocation> blacklist = Config.DIMENSION_BLACKLIST.get().stream()
@@ -55,7 +57,7 @@ public final class Chain {
         }
         order = List.copyOf(live);
         // Candidates are shared by the modpack; each world draws its own materials from them and keeps them.
-        Map<ResourceKey<Level>, MaterialPools> pools = PoolStore.loadAndComplete(server, order);
+        pools = Map.copyOf(PoolStore.loadAndComplete(server, order));
         profiles = WorldMaterials.get(server).draw(order, pools, seed, Config.FIXED_MATERIALS.get());
         // Write order and materials right away: a crash before the first autosave would draw them again.
         server.overworld().getDataStorage().save();
@@ -78,6 +80,7 @@ public final class Chain {
     public static void clear() {
         order = List.of();
         profiles = Map.of();
+        pools = Map.of();
         SealedPortals.clear();
         Refunds.clear();
     }
@@ -107,6 +110,16 @@ public final class Chain {
     @Nullable
     public static DimensionProfile profile(ResourceKey<Level> key) {
         return profiles.get(key);
+    }
+
+    @Nullable
+    public static MaterialPools pools(ResourceKey<Level> key) {
+        return pools.get(key);
+    }
+
+    /** Whether {@code key} has a key of its own (it is in the chain and not last): its dimensional chests open with it. */
+    public static boolean hasKey(ResourceKey<Level> key) {
+        return next(key).isPresent();
     }
 
     public static Map<ResourceKey<Level>, DimensionProfile> profiles() {

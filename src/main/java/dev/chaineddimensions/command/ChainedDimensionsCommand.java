@@ -19,7 +19,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/** /chained_dimensions chain — show the order and materials; /chained_dimensions key <dimension> — get that dimension's key (testing). */
+/**
+ * /chained_dimensions chain — show the order and materials; /chained_dimensions key <dimension> — get that dimension's
+ * key; /chained_dimensions chest — place a locked dimensional chest here (testing).
+ */
 public final class ChainedDimensionsCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("chained_dimensions")
@@ -29,7 +32,22 @@ public final class ChainedDimensionsCommand {
                 .then(Commands.literal("reroll").executes(ctx -> reload(ctx.getSource(), true)))
                 .then(Commands.literal("key")
                         .then(Commands.argument("dimension", DimensionArgument.dimension())
-                                .executes(ctx -> giveKey(ctx.getSource(), DimensionArgument.getDimension(ctx, "dimension"))))));
+                                .executes(ctx -> giveKey(ctx.getSource(), DimensionArgument.getDimension(ctx, "dimension")))))
+                .then(Commands.literal("chest").executes(ctx -> placeChest(ctx.getSource()))));
+    }
+
+    private static int placeChest(CommandSourceStack src) {
+        ServerLevel level = src.getLevel();
+        if (!Chain.hasKey(level.dimension())) {
+            src.sendFailure(Component.literal(level.dimension().location() + " has no key, so no dimensional chests"));
+            return 0;
+        }
+        net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(src.getPosition());
+        net.minecraft.core.Direction facing = src.getEntity() == null ? net.minecraft.core.Direction.NORTH : src.getEntity().getDirection().getOpposite();
+        level.setBlockAndUpdate(pos, dev.chaineddimensions.registry.ModRegistries.DIMENSIONAL_CHEST.get().defaultBlockState()
+                .setValue(dev.chaineddimensions.chest.DimensionalChestBlock.FACING, facing));
+        src.sendSuccess(() -> Component.literal("Placed a locked " + level.dimension().location() + " chest"), true);
+        return 1;
     }
 
     private static int showChain(CommandSourceStack src) {

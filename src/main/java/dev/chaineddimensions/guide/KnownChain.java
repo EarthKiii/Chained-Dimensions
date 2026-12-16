@@ -45,6 +45,15 @@ public final class KnownChain {
     /** One step of the chain: the key from {@code from} to {@code to}, and what it is made of. */
     public record Step(GuidePayload.Entry from, GuidePayload.Entry to, ItemStack key, ResourceLocation creature, ResourceLocation loot) {}
 
+    /** The chain's entry for {@code dimension}, or null if it is not in the chain (or not known yet). */
+    @javax.annotation.Nullable
+    public static GuidePayload.Entry entry(ResourceLocation dimension) {
+        for (GuidePayload.Entry e : entries) {
+            if (e.dimension().equals(dimension.toString())) return e;
+        }
+        return null;
+    }
+
     /** Whether this player has been to {@code dimension} (always true with revealChain). */
     public static boolean visited(ResourceLocation dimension) {
         for (GuidePayload.Entry e : entries) {

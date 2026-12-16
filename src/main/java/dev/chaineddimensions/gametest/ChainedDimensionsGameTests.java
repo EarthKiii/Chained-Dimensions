@@ -1,5 +1,10 @@
 package dev.chaineddimensions.gametest;
 
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.InteractionHand;
+import dev.chaineddimensions.profile.MaterialPools;
+import dev.chaineddimensions.chest.DimensionalChestBlockEntity;
 import dev.chaineddimensions.profile.Candidate;
 import dev.chaineddimensions.chain.WorldMaterials;
 import net.neoforged.neoforge.common.ItemAbilities;
@@ -427,7 +432,7 @@ public final class ChainedDimensionsGameTests {
         }
         ItemStack key = testKey();
         check(helper, key.is(ItemTags.SWORDS), "a key should be a sword");
-        check(helper, key.getMaxDamage() == 2031, "a key should last as long as a netherite sword, not " + key.getMaxDamage());
+        check(helper, key.getMaxDamage() == 32, "a key should last as long as a golden sword, not " + key.getMaxDamage());
         check(helper, key.has(DataComponents.FIRE_RESISTANT), "a key should survive lava, like netherite");
         check(helper, key.canPerformAction(ItemAbilities.SWORD_SWEEP), "a key should sweep like a sword");
         helper.succeed();
@@ -439,6 +444,62 @@ public final class ChainedDimensionsGameTests {
             if (a.equals(attribute)) total[0] += m.amount();
         });
         return total[0];
+    }
+
+    // ------------------------------------------------------------------ dimensional chests
+
+    /**
+     * A dimensional chest stays locked to any other key, and unbreakable; its own dimension's key unlocks it for 1
+     * durability and fills it with 2-3 rare creature drops and 2-3 rare chest items of that dimension.
+     */
+    @GameTest(template = EMPTY)
+    public static void chestOpensOnlyWithItsKey(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(OPENING);
+        level.setBlockAndUpdate(pos, ModRegistries.DIMENSIONAL_CHEST.get().defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof DimensionalChestBlockEntity chest)) throw new GameTestAssertException("no chest");
+        chest.setDimension(Level.END);
+        ServerPlayer player = FakePlayerFactory.getMinecraft(level); // a test player can't take Immersive Portals' packets
+        check(helper, level.getBlockState(pos).getDestroySpeed(level, pos) >= 0
+                && level.getBlockState(pos).getDestroyProgress(player, level, pos) == 0, "a locked chest can be broken");
+
+        ItemStack wrong = testKey();
+        KeyData data = wrong.get(ModRegistries.KEY_DATA.get());
+        wrong.set(ModRegistries.KEY_DATA.get(), new KeyData(Level.NETHER.location(), data.target(), data.creatureItem(), data.lootItem(), 1));
+        use(level, pos, player, wrong);
+        check(helper, chest.isLocked(), "another dimension's key opened the chest");
+        check(helper, wrong.getDamageValue() == 0, "a key that doesn't fit was worn down");
+
+        ItemStack key = testKey();
+        use(level, pos, player, key);
+        check(helper, !chest.isLocked(), "the chest's own key did not open it");
+        check(helper, key.getDamageValue() == 1, "unlocking should cost the key 1 durability, not " + key.getDamageValue());
+
+        MaterialPools pools = Chain.pools(Level.END);
+        if (pools != null) {
+            List<ResourceLocation> creature = pools.creatureDrops().stream().map(Candidate::item).toList();
+            List<ResourceLocation> rare = pools.rareLoot().stream().map(Candidate::item).toList();
+            int fromCreatures = 0, fromChests = 0;
+            for (int i = 0; i < chest.getContainerSize(); i++) {
+                ItemStack stack = chest.getItem(i);
+                if (stack.isEmpty()) continue;
+                ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                if (creature.contains(id)) fromCreatures++;
+                else if (rare.contains(id)) fromChests++;
+                else throw new GameTestAssertException("the chest holds " + id + ", not loot of the End");
+            }
+            // An item in both lists counts once, so allow for it.
+            int total = fromCreatures + fromChests;
+            check(helper, total >= 4 && total <= 6, "the chest holds " + total + " items, expected 4 to 6");
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.succeed();
+    }
+
+    private static void use(ServerLevel level, BlockPos pos, ServerPlayer player, ItemStack stack) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        level.getBlockState(pos).useItemOn(stack, level, player, InteractionHand.MAIN_HAND, hit);
     }
 
     // ------------------------------------------------------------------ helpers

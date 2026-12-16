@@ -5,7 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "LevelMixin",
-    "PortalProcessorAccessor"
+    "PortalProcessorAccessor",
+    "ServerAdvancementManagerAccessor",
+    "ServerAdvancementManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

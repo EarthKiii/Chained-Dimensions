@@ -29,8 +29,8 @@ public final class KnownChain {
         for (int i = 0; i + 1 < chain.size(); i++) {
             GuidePayload.Entry from = chain.get(i), to = chain.get(i + 1);
             ResourceLocation source = ResourceLocation.tryParse(from.dimension()), target = ResourceLocation.tryParse(to.dimension());
-            ResourceLocation creature = ResourceLocation.tryParse(from.creatureDrop()), loot = ResourceLocation.tryParse(from.rareLoot());
-            if (source == null || target == null || from.creatureDrop().isEmpty() || from.rareLoot().isEmpty() || creature == null || loot == null) continue;
+            ResourceLocation creature = from.creature().itemId(), loot = from.loot().itemId();
+            if (source == null || target == null || creature == null || loot == null) continue;
             ItemStack key = new ItemStack(ModRegistries.KEY.get());
             key.set(ModRegistries.KEY_DATA.get(), new KeyData(source, target, creature, loot));
             keys.add(key);

@@ -3,6 +3,7 @@ package dev.multidim.registry;
 import com.google.common.collect.ImmutableSet;
 import dev.multidim.Multidim;
 import dev.multidim.guide.GuideItem;
+import dev.multidim.guide.PlayerProgress;
 import dev.multidim.guide.KnownChain;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -22,7 +23,10 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.PushReaction;
+import java.util.function.Supplier;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -38,6 +42,7 @@ public final class ModRegistries {
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, ID);
     public static final DeferredRegister<PoiType> POI_TYPES = DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, ID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ID);
 
     public static final DeferredBlock<PortalBlock> PORTAL = BLOCKS.register("portal", () -> new PortalBlock(
             BlockBehaviour.Properties.of()
@@ -64,6 +69,10 @@ public final class ModRegistries {
     public static final DeferredHolder<PoiType, PoiType> PORTAL_POI = POI_TYPES.register("portal",
             () -> new PoiType(ImmutableSet.copyOf(PORTAL.get().getStateDefinition().getPossibleStates()), 0, 1));
 
+    /** Per-player progress: atlas received, dimensions visited. Kept through death. */
+    public static final Supplier<AttachmentType<PlayerProgress>> PROGRESS = ATTACHMENTS.register("progress",
+            () -> AttachmentType.builder(() -> PlayerProgress.EMPTY).serialize(PlayerProgress.CODEC).copyOnDeath().build());
+
     /** The atlas, then one key per step of the current world's chain (sent by the server on join). */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.multidim"))
@@ -82,6 +91,7 @@ public final class ModRegistries {
         RECIPE_SERIALIZERS.register(modBus);
         POI_TYPES.register(modBus);
         TABS.register(modBus);
+        ATTACHMENTS.register(modBus);
     }
 
     private ModRegistries() {}

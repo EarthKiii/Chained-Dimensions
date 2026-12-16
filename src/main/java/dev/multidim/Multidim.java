@@ -34,6 +34,7 @@ public class Multidim {
         gameBus.addListener((RegisterCommandsEvent e) -> MultidimCommand.register(e.getDispatcher()));
         gameBus.addListener(AccessGuard::onTravel);
         gameBus.addListener(GuideEvents::onLogin);
+        gameBus.addListener(GuideEvents::onChangedDimension);
         gameBus.addListener(SealedPortals::onEntityJoin);
         gameBus.addListener(Refunds::onRightClickBlock);
         gameBus.addListener(Refunds::onRightClickItem);

@@ -24,7 +24,7 @@ public final class GuideEvents {
 
     /** Sends the current chain to every online player (after a reload), for their creative tab. */
     public static void syncAll(net.minecraft.server.MinecraftServer server) {
-        ChainSyncPayload payload = new ChainSyncPayload(GuidePayload.fromChain().entries());
+        ChainSyncPayload payload = new ChainSyncPayload(GuidePayload.chainEntries());
         server.getPlayerList().getPlayers().forEach(p -> PacketDistributor.sendToPlayer(p, payload));
     }
 
@@ -32,14 +32,24 @@ public final class GuideEvents {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         Player player = event.getEntity();
         if (player instanceof ServerPlayer serverPlayer) {
-            PacketDistributor.sendToPlayer(serverPlayer, new ChainSyncPayload(GuidePayload.fromChain().entries()));
+            PacketDistributor.sendToPlayer(serverPlayer, new ChainSyncPayload(GuidePayload.chainEntries()));
         }
+        PlayerProgress.visit(player, player.level().dimension().location());
         if (!Config.GIVE_GUIDE_ON_JOIN.get()) return;
+        // The old flag lived in the persistent data, which is lost on death: read it once, then keep the attachment.
         CompoundTag data = player.getPersistentData();
-        if (data.getBoolean(RECEIVED_TAG)) return;
-        data.putBoolean(RECEIVED_TAG, true);
+        if (PlayerProgress.of(player).receivedGuide() || data.getBoolean(RECEIVED_TAG)) {
+            if (!PlayerProgress.of(player).receivedGuide()) PlayerProgress.markGuideReceived(player);
+            return;
+        }
+        PlayerProgress.markGuideReceived(player);
         ItemStack guide = new ItemStack(ModRegistries.GUIDE.get());
         if (!player.getInventory().add(guide)) player.drop(guide, false);
+    }
+
+    /** Remembers each dimension a player reaches, for the progressive atlas. */
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        PlayerProgress.visit(event.getEntity(), event.getTo().location());
     }
 
     private GuideEvents() {}

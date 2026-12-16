@@ -45,6 +45,11 @@ public final class Config {
             .comment("Give every player a Dimensional Atlas the first time they join a world.")
             .define("giveGuideOnJoin", true);
 
+    public static final ModConfigSpec.BooleanValue REVEAL_CHAIN = BUILDER
+            .comment("If true, the Dimensional Atlas shows the whole chain from the start, and the chain's advancements are visible.",
+                    "If false, each dimension (its name, and the way onward from it) is revealed once the player has been there.")
+            .define("revealChain", false);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {}

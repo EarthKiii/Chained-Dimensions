@@ -60,6 +60,7 @@ public final class Chain {
         // Write order and materials right away: a crash before the first autosave would draw them again.
         server.overworld().getDataStorage().save();
         SealedPortals.rebuild(server);
+        dev.multidim.advancement.ChainAdvancements.refresh(server);
         profiles.forEach((key, p) -> {
             if (next(key).isPresent()) {
                 Multidim.LOGGER.info("  {}: creature={}, loot={}, frame={}", key.location(), p.creatureDrop(), p.rareLoot(), p.frameBlock());

@@ -16,6 +16,8 @@ import net.minecraft.world.level.block.Blocks;
  * @param frameBlock     block the portal frame to the next dimension is built from
  * @param creatureSource where the creature drop comes from (guide hint): an entity id, or free text
  * @param lootSource     where the rare loot comes from (guide hint): a loot table id, or free text
+ * @param creatureChance measured chance per kill (0..1), or -1 if unknown
+ * @param lootChance     measured chance per chest (0..1), or -1 if unknown
  */
 public record DimensionProfile(
         ResourceLocation dimension,
@@ -23,7 +25,13 @@ public record DimensionProfile(
         @Nullable ResourceLocation rareLoot,
         @Nullable ResourceLocation frameBlock,
         String creatureSource,
-        String lootSource) {
+        String lootSource,
+        double creatureChance,
+        double lootChance) {
+
+    public static DimensionProfile empty(ResourceLocation dimension) {
+        return new DimensionProfile(dimension, null, null, null, "", "", -1, -1);
+    }
 
     public Item creatureItem() {
         return creatureDrop == null ? Items.AIR : BuiltInRegistries.ITEM.get(creatureDrop);

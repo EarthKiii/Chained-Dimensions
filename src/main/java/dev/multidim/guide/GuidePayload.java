@@ -6,6 +6,8 @@ import dev.multidim.chain.Chain;
 import dev.multidim.profile.DimensionProfile;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import javax.annotation.Nullable;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -14,23 +16,52 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
-/** Server -> client: this world's chain and materials, to open the Dimensional Atlas. */
 /**
+ * Server -> client: this world's chain and materials, to open the Dimensional Atlas.
+ *
  * @param lightAnywhere the server's lightAnywhere option: portals can be lit in any dimension
  */
 public record GuidePayload(List<Entry> entries, boolean lightAnywhere) implements CustomPacketPayload {
     public static final Type<GuidePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Multidim.MODID, "guide"));
 
-    /** One dimension of the chain (End first). Empty strings mean "not configured". */
-    public record Entry(String dimension, String creatureDrop, String rareLoot, String frameBlock, String creatureSource, String lootSource) {
+    /**
+     * One ingredient of a key. Empty strings mean "not configured".
+     *
+     * @param source an entity id, a loot table id, or free text
+     * @param chance measured chance per kill / per chest (0..1), or -1 if unknown
+     */
+    public record Material(String item, String source, float chance) {
+        public static final Material NONE = new Material("", "", -1);
+        public static final StreamCodec<RegistryFriendlyByteBuf, Material> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Material::item,
+                ByteBufCodecs.STRING_UTF8, Material::source,
+                ByteBufCodecs.FLOAT, Material::chance,
+                Material::new);
+
+        @Nullable
+        public ResourceLocation itemId() {
+            return item.isEmpty() ? null : ResourceLocation.tryParse(item);
+        }
+    }
+
+    /**
+     * One dimension of the chain (End first).
+     *
+     * @param discovered the player has been there (or the server reveals the whole chain): the Atlas shows its name and
+     *                   the way onward from it
+     */
+    public record Entry(String dimension, Material creature, Material loot, String frameBlock, boolean discovered) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Entry::dimension,
-                ByteBufCodecs.STRING_UTF8, Entry::creatureDrop,
-                ByteBufCodecs.STRING_UTF8, Entry::rareLoot,
+                Material.STREAM_CODEC, Entry::creature,
+                Material.STREAM_CODEC, Entry::loot,
                 ByteBufCodecs.STRING_UTF8, Entry::frameBlock,
-                ByteBufCodecs.STRING_UTF8, Entry::creatureSource,
-                ByteBufCodecs.STRING_UTF8, Entry::lootSource,
+                ByteBufCodecs.BOOL, Entry::discovered,
                 Entry::new);
+
+        public ResourceLocation dimensionId() {
+            return ResourceLocation.parse(dimension);
+        }
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, GuidePayload> STREAM_CODEC = StreamCodec.composite(
@@ -38,18 +69,32 @@ public record GuidePayload(List<Entry> entries, boolean lightAnywhere) implement
             ByteBufCodecs.BOOL, GuidePayload::lightAnywhere,
             GuidePayload::new);
 
-    public static GuidePayload fromChain() {
+    /** The whole chain, every dimension marked discovered (for the creative tab and recipe viewers). */
+    public static List<Entry> chainEntries() {
+        return entries(null);
+    }
+
+    /** The chain as {@code visited} sees it; the revealChain option marks every dimension discovered. */
+    public static GuidePayload forPlayer(Set<ResourceLocation> visited) {
+        return new GuidePayload(entries(Config.REVEAL_CHAIN.get() ? null : visited), Config.LIGHT_ANYWHERE.get());
+    }
+
+    private static List<Entry> entries(@Nullable Set<ResourceLocation> visited) {
         List<Entry> entries = new ArrayList<>();
         for (ResourceKey<Level> key : Chain.order()) {
             DimensionProfile p = Chain.profile(key);
+            boolean discovered = visited == null || visited.contains(key.location());
             entries.add(p == null
-                    ? new Entry(key.location().toString(), "", "", "", "", "")
-                    : new Entry(key.location().toString(), str(p.creatureDrop()), str(p.rareLoot()), str(p.frameBlock()), p.creatureSource(), p.lootSource()));
+                    ? new Entry(key.location().toString(), Material.NONE, Material.NONE, "", discovered)
+                    : new Entry(key.location().toString(),
+                            new Material(str(p.creatureDrop()), p.creatureSource(), (float) p.creatureChance()),
+                            new Material(str(p.rareLoot()), p.lootSource(), (float) p.lootChance()),
+                            str(p.frameBlock()), discovered));
         }
-        return new GuidePayload(entries, Config.LIGHT_ANYWHERE.get());
+        return entries;
     }
 
-    private static String str(ResourceLocation id) {
+    private static String str(@Nullable ResourceLocation id) {
         return id == null ? "" : id.toString();
     }
 

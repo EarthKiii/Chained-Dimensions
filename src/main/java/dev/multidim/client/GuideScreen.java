@@ -34,19 +34,27 @@ import org.lwjgl.glfw.GLFW;
  *   <li>For each step "A -> B": a Key page (recipe, ingredients and where to find them), then a Portal page
  *       (frame picture, frame block, where to light it).</li>
  * </ol>
+ * Progressive: a step's pages only exist once the player has been to its "from" dimension, and the name of a
+ * dimension they have not reached yet reads "???" (unless the server reveals the whole chain).
  */
 public class GuideScreen extends Screen {
     private static final int BOOK_W = 192, TEXT_X = 36, TEXT_W = 114, TOP = 2;
     /** Contents lines: fewer on the first page, which also has the title and help text. */
     private static final int FIRST_CONTENTS_LINES = 7, CONTENTS_LINES = 11;
+    /** Lowest y a line of text may start at, above the page buttons. */
+    private static final int BOTTOM = TOP + 147;
     private static final int INK = 0x000000, SOFT = 0x5A5A5A, TITLE = 0x2B1B6B, LINK = 0x2B3FA8, FADED = 0x8A8A8A;
     private static final Component ARROW = Component.literal(" → ");
+    private static final Component UNKNOWN = Component.literal("???");
 
     private final List<GuidePayload.Entry> chain;
     private final boolean lightAnywhere;
     /** Overworld, Nether, then every chain dimension: what the contents pages list. */
     private final List<ResourceLocation> allDimensions = new ArrayList<>();
     private final int contentsPages;
+    /** Chain indices of the steps the atlas shows ("from" discovered), in order. */
+    private final List<Integer> steps = new ArrayList<>();
+    private final boolean partial;
     private int page;
     private PageButton forward, back;
 
@@ -64,21 +72,22 @@ public class GuideScreen extends Screen {
         this.lightAnywhere = payload.lightAnywhere();
         allDimensions.add(ResourceLocation.withDefaultNamespace("overworld"));
         allDimensions.add(ResourceLocation.withDefaultNamespace("the_nether"));
-        chain.forEach(e -> allDimensions.add(ResourceLocation.parse(e.dimension())));
+        chain.forEach(e -> allDimensions.add(e.dimensionId()));
+        for (int i = 0; i + 1 < chain.size(); i++) {
+            if (chain.get(i).discovered()) steps.add(i);
+        }
+        this.partial = chain.stream().anyMatch(e -> !e.discovered());
         this.contentsPages = 1 + Mth.positiveCeilDiv(Math.max(0, allDimensions.size() - FIRST_CONTENTS_LINES), CONTENTS_LINES);
     }
 
-    private int links() {
-        return Math.max(0, chain.size() - 1);
-    }
-
     private int pageCount() {
-        return contentsPages + links() * 2;
+        return contentsPages + steps.size() * 2;
     }
 
-    /** Key page of the step that leads into chain entry {@code chainIndex} (>= 1). */
+    /** Key page of the step that leads into chain entry {@code chainIndex} (>= 1), or -1 if the atlas hides it. */
     private int keyPageFor(int chainIndex) {
-        return contentsPages + (chainIndex - 1) * 2;
+        int step = steps.indexOf(chainIndex - 1);
+        return step < 0 ? -1 : contentsPages + step * 2;
     }
 
     @Override
@@ -144,7 +153,7 @@ public class GuideScreen extends Screen {
         if (page < contentsPages) {
             renderContents(g, x, page);
         } else {
-            int step = (page - contentsPages) / 2;
+            int step = steps.get((page - contentsPages) / 2);
             if ((page - contentsPages) % 2 == 0) renderKeyPage(g, x, chain.get(step), chain.get(step + 1), partialTick);
             else renderPortalPage(g, x, chain.get(step), chain.get(step + 1), partialTick);
         }
@@ -163,7 +172,8 @@ public class GuideScreen extends Screen {
         int first, lines;
         if (contentsPage == 0) {
             y = text(g, Component.translatable("item.multidim.guide").withStyle(ChatFormatting.BOLD), x, y, TITLE, 1) + 2;
-            y = text(g, Component.translatable("guide.multidim.contents.help"), x, y, SOFT, 3) + 4;
+            Component help = Component.translatable(partial ? "guide.multidim.contents.help_partial" : "guide.multidim.contents.help");
+            y = text(g, help, x, y, SOFT, 3) + 4;
             first = 0;
             lines = FIRST_CONTENTS_LINES;
         } else {
@@ -174,18 +184,24 @@ public class GuideScreen extends Screen {
         for (int i = first; i < Math.min(allDimensions.size(), first + lines); i++) {
             ResourceLocation dim = allDimensions.get(i);
             int chainIndex = i - 2; // index in the chain: 0 = End
-            Component name = Component.literal((i + 1) + ". ").append(KeyItem.dimensionName(dim));
             boolean modded = chainIndex >= 1;
-            g.drawString(font, font.substrByWidth(name, TEXT_W).getString(), x, y, modded ? LINK : FADED, false);
+            Component dimName = modded ? dimName(chain.get(chainIndex)) : KeyItem.dimensionName(dim);
+            int target = modded ? keyPageFor(chainIndex) : -1;
+            Component name = Component.literal((i + 1) + ". ").append(dimName);
+            g.drawString(font, font.substrByWidth(name, TEXT_W).getString(), x, y, target >= 0 ? LINK : FADED, false);
             List<Component> tip = new ArrayList<>();
-            tip.add(KeyItem.dimensionName(dim));
-            if (modded) {
-                tip.add(Component.translatable("guide.multidim.contents.open").withStyle(ChatFormatting.GRAY));
-                if (chainIndex == chain.size() - 1) tip.add(Component.translatable("guide.multidim.contents.last").withStyle(ChatFormatting.GRAY));
-            } else {
+            tip.add(dimName);
+            if (!modded) {
                 tip.add(Component.translatable("guide.multidim.contents.vanilla").withStyle(ChatFormatting.GRAY));
+            } else if (target >= 0) {
+                tip.add(Component.translatable("guide.multidim.contents.open").withStyle(ChatFormatting.GRAY));
+            } else {
+                tip.add(Component.translatable("guide.multidim.contents.hidden").withStyle(ChatFormatting.GRAY));
             }
-            areas.add(new Area(x, y - 1, TEXT_W, 10, null, tip, modded ? keyPageFor(chainIndex) : -1));
+            if (modded && chainIndex == chain.size() - 1 && chain.get(chainIndex).discovered()) {
+                tip.add(Component.translatable("guide.multidim.contents.last").withStyle(ChatFormatting.GRAY));
+            }
+            areas.add(new Area(x, y - 1, TEXT_W, 10, null, tip, target));
             y += 10;
         }
     }
@@ -195,37 +211,39 @@ public class GuideScreen extends Screen {
     private void renderKeyPage(GuiGraphics g, int x, GuidePayload.Entry from, GuidePayload.Entry to, float partialTick) {
         int y = header(g, x, from, to, "guide.multidim.key.title");
 
-        Item creature = item(from.creatureDrop()), loot = item(from.rareLoot());
+        Item creature = item(from.creature().item()), loot = item(from.loot().item());
         ItemStack a = new ItemStack(creature), b = new ItemStack(loot);
         ItemStack key = new ItemStack(ModRegistries.KEY.get());
         if (creature != Items.AIR && loot != Items.AIR) {
-            key.set(ModRegistries.KEY_DATA.get(), new KeyData(ResourceLocation.parse(from.dimension()), ResourceLocation.parse(to.dimension()),
-                    ResourceLocation.parse(from.creatureDrop()), ResourceLocation.parse(from.rareLoot())));
+            key.set(ModRegistries.KEY_DATA.get(), new KeyData(from.dimensionId(), to.dimensionId(), from.creature().itemId(), from.loot().itemId()));
         }
+        Component creatureHint = hint(from.creature(), false), lootHint = hint(from.loot(), true);
 
         // Recipe row, centred: [creature] + [loot] = [key]
         int rowW = 16 + 10 + 16 + 10 + 16;
         int rx = x + (TEXT_W - rowW) / 2;
-        slot(g, a, rx, y, hintLines(a, sourceHint(from.creatureSource(), false)));
+        slot(g, a, rx, y, hintLines(a, creatureHint));
         g.drawString(font, "+", rx + 18, y + 4, SOFT, false);
-        slot(g, b, rx + 26, y, hintLines(b, sourceHint(from.lootSource(), true)));
+        slot(g, b, rx + 26, y, hintLines(b, lootHint));
         g.drawString(font, "=", rx + 44, y + 4, SOFT, false);
-        slot(g, key, rx + 52, y, List.of());
+        // The key's own name would give away an undiscovered destination.
+        slot(g, key, rx + 52, y, to.discovered() || key.isEmpty() ? List.of()
+                : List.of(Component.translatable("item.multidim.key.to", UNKNOWN)));
         y += 22;
 
-        y = ingredient(g, x, y, "guide.multidim.key.creature", a, sourceHint(from.creatureSource(), false));
-        y = ingredient(g, x, y + 3, "guide.multidim.key.loot", b, sourceHint(from.lootSource(), true));
+        y = ingredient(g, x, y, a, creatureHint);
+        y = ingredient(g, x, y + 4, b, lootHint);
         if (creature == Items.AIR || loot == Items.AIR) {
             text(g, Component.translatable("guide.multidim.missing"), x, y + 3, 0xA02020, 3);
         } else {
-            text(g, Component.translatable("guide.multidim.key.craft"), x, y + 3, SOFT, 2);
+            text(g, Component.translatable("guide.multidim.key.craft"), x, y + 4, SOFT, Math.max(0, Math.floorDiv(BOTTOM - y - 4, 9) + 1));
         }
     }
 
-    private int ingredient(GuiGraphics g, int x, int y, String labelKey, ItemStack stack, @Nullable Component hint) {
-        y = text(g, Component.translatable(labelKey), x, y, SOFT, 1);
+    /** Item name, then where it comes from and how often (2 lines at most). */
+    private int ingredient(GuiGraphics g, int x, int y, ItemStack stack, @Nullable Component hint) {
         Component name = stack.isEmpty() ? Component.literal("?") : stack.getHoverName();
-        y = text(g, name, x + 4, y, INK, 2);
+        y = text(g, name, x, y, INK, 1);
         if (hint != null) y = text(g, hint, x + 4, y, SOFT, 2);
         return y;
     }
@@ -235,13 +253,14 @@ public class GuideScreen extends Screen {
     private void renderPortalPage(GuiGraphics g, int x, GuidePayload.Entry from, GuidePayload.Entry to, float partialTick) {
         int y = header(g, x, from, to, "guide.multidim.portal.title");
 
-        Block frame = from.frameBlock().isEmpty() ? Blocks.AIR : BuiltInRegistries.BLOCK.get(ResourceLocation.parse(from.frameBlock()));
+        ResourceLocation frameId = from.frameBlock().isEmpty() ? null : ResourceLocation.tryParse(from.frameBlock());
+        Block frame = frameId == null ? Blocks.AIR : BuiltInRegistries.BLOCK.get(frameId);
         ItemStack frameStack = new ItemStack(frame);
         int cell = 10, cols = 4, rows = 5;
         int fx = x + (TEXT_W - cols * cell) / 2, fy = y;
 
         // Animated gradient inside, like the real portal.
-        int colorA = DominantColors.of(item(from.creatureDrop())), colorB = DominantColors.of(item(from.rareLoot()));
+        int colorA = DominantColors.of(item(from.creature().item())), colorB = DominantColors.of(item(from.loot().item()));
         float time = (minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() + partialTick : 0) / 20F;
         for (int px = 0; px < 2 * cell; px += 2) {
             for (int py = 0; py < 3 * cell; py += 2) {
@@ -311,10 +330,20 @@ public class GuideScreen extends Screen {
     }
 
     /**
-     * "From: Alpha Yeti" for an entity id, "Found in chests: Hedge Maze" for a loot table id, or the text as is.
+     * Where an ingredient comes from and how often: "Dropped by Alpha Yeti (~2.5% per kill)" for an entity id,
+     * "In Hedge Maze chests (~3% of them)" for a loot table id, or the text as is.
      */
     @Nullable
-    private static Component sourceHint(String source, boolean loot) {
+    private static Component hint(GuidePayload.Material m, boolean loot) {
+        Component where = source(m.source(), loot);
+        Component chance = m.chance() <= 0 ? null
+                : Component.translatable(loot ? "guide.multidim.chance.chest" : "guide.multidim.chance.kill", percent(m.chance()));
+        if (where == null) return chance;
+        return chance == null ? where : Component.translatable("guide.multidim.hint", where, chance);
+    }
+
+    @Nullable
+    private static Component source(String source, boolean loot) {
         if (source == null || source.isBlank()) return null;
         ResourceLocation id = ResourceLocation.tryParse(source);
         if (id != null && !loot && BuiltInRegistries.ENTITY_TYPE.containsKey(id)) {
@@ -328,6 +357,16 @@ public class GuideScreen extends Screen {
         return Component.literal(source);
     }
 
+    /** 0.025 -> "2.5%", 0.3 -> "30%", 0.0012 -> "0.12%". */
+    static String percent(float chance) {
+        float pct = chance * 100;
+        String s = pct >= 10 ? String.valueOf(Math.round(pct))
+                : pct >= 1 ? String.format(Locale.ROOT, "%.1f", pct)
+                : String.format(Locale.ROOT, "%.2f", pct);
+        if (s.contains(".")) s = s.replaceAll("0+$", "").replaceAll("\\.$", "");
+        return s + "%";
+    }
+
     private static String pretty(String path) {
         StringBuilder sb = new StringBuilder();
         for (String w : path.split("_")) {
@@ -338,8 +377,9 @@ public class GuideScreen extends Screen {
         return sb.toString();
     }
 
+    /** The dimension's name, or "???" if the player has not been there. */
     private static Component dimName(GuidePayload.Entry e) {
-        return KeyItem.dimensionName(ResourceLocation.parse(e.dimension()));
+        return e.discovered() ? KeyItem.dimensionName(e.dimensionId()) : UNKNOWN;
     }
 
     private static Item item(String id) {

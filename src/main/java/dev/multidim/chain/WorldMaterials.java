@@ -63,6 +63,13 @@ public class WorldMaterials extends SavedData {
             MaterialPools pool = pools.get(key);
             if (p == null || pool == null || !stillValid(p, pool)) continue;
             if (usedFrames.contains(p.frame) || usedItems.contains(p.creature.item()) || usedItems.contains(p.loot.item())) continue;
+            // Same items, but take source and chance from the current pools (older saves had no chance).
+            Pick fresh = new Pick(current(pool.creatureDrops(), p.creature), current(pool.rareLoot(), p.loot), p.frame);
+            if (!fresh.equals(p)) {
+                picks.put(key.location(), fresh);
+                setDirty();
+                p = fresh;
+            }
             kept.put(key.location(), p);
             usedFrames.add(p.frame);
             usedItems.add(p.creature.item());
@@ -94,8 +101,9 @@ public class WorldMaterials extends SavedData {
                 }
             }
             result.put(key, p == null
-                    ? new DimensionProfile(key.location(), null, null, null, "", "")
-                    : new DimensionProfile(key.location(), p.creature.item(), p.loot.item(), p.frame, p.creature.source(), p.loot.source()));
+                    ? DimensionProfile.empty(key.location())
+                    : new DimensionProfile(key.location(), p.creature.item(), p.loot.item(), p.frame,
+                            p.creature.source(), p.loot.source(), p.creature.chance(), p.loot.chance()));
         }
         return result;
     }
@@ -104,6 +112,11 @@ public class WorldMaterials extends SavedData {
         return pool.frameBlocks().contains(p.frame)
                 && pool.creatureDrops().stream().anyMatch(c -> c.item().equals(p.creature.item()))
                 && pool.rareLoot().stream().anyMatch(c -> c.item().equals(p.loot.item()));
+    }
+
+    /** The pool's entry for the picked item (its source and chance may have been edited), else the pick itself. */
+    private static Candidate current(List<Candidate> pool, Candidate picked) {
+        return pool.stream().filter(c -> c.item().equals(picked.item())).findFirst().orElse(picked);
     }
 
     @Nullable
@@ -127,8 +140,8 @@ public class WorldMaterials extends SavedData {
             ResourceLocation frame = ResourceLocation.tryParse(t.getString("frame"));
             if (id == null || creature == null || loot == null || frame == null || t.getString("frame").isEmpty()) continue;
             data.picks.put(id, new Pick(
-                    new Candidate(creature, t.getString("creature_source"), -1),
-                    new Candidate(loot, t.getString("loot_source"), -1),
+                    new Candidate(creature, t.getString("creature_source"), t.contains("creature_chance") ? t.getDouble("creature_chance") : -1),
+                    new Candidate(loot, t.getString("loot_source"), t.contains("loot_chance") ? t.getDouble("loot_chance") : -1),
                     frame));
         }
         return data;
@@ -143,6 +156,8 @@ public class WorldMaterials extends SavedData {
             t.putString("creature_source", p.creature.source());
             t.putString("loot", p.loot.item().toString());
             t.putString("loot_source", p.loot.source());
+            t.putDouble("creature_chance", p.creature.chance());
+            t.putDouble("loot_chance", p.loot.chance());
             t.putString("frame", p.frame.toString());
             dims.put(dim.toString(), t);
         });

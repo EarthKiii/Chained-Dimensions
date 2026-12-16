@@ -18,7 +18,7 @@ public class GuideItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
-            PacketDistributor.sendToPlayer(serverPlayer, GuidePayload.fromChain());
+            PacketDistributor.sendToPlayer(serverPlayer, GuidePayload.forPlayer(PlayerProgress.visited(serverPlayer)));
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
     }

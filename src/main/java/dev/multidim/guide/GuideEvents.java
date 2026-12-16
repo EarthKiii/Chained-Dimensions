@@ -7,7 +7,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
@@ -52,21 +51,6 @@ public final class GuideEvents {
         PlayerProgress.markGuideReceived(player);
         ItemStack guide = new ItemStack(ModRegistries.GUIDE.get());
         if (!player.getInventory().add(guide)) player.drop(guide, false);
-    }
-
-    /** Remembers each dimension a player reaches, for the progressive atlas. */
-    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        PlayerProgress.visit(event.getEntity(), event.getTo().location());
-    }
-
-    /**
-     * Also looks where each player is, twice a second: some mods move players between dimensions without the
-     * dimension-change event (seamless portals, for one), and the atlas must still learn about the trip.
-     */
-    public static void onPlayerTick(PlayerTickEvent.Post event) {
-        Player player = event.getEntity();
-        if (player.level().isClientSide() || player.tickCount % 10 != 0) return;
-        PlayerProgress.visit(player, player.level().dimension().location());
     }
 
     /** Sends {@code payload} if the player's client can receive it (fake players and test players can't). */

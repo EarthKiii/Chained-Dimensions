@@ -25,6 +25,9 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
@@ -196,15 +199,16 @@ public final class MultidimGameTests {
 
     // ------------------------------------------------------------------ atlas progress
 
-    /** Visits are noticed without the dimension-change event (which some mods' teleports never fire). */
+    /** Arriving in a dimension records it (through the vanilla dimension-change triggers). */
     @GameTest(template = EMPTY)
-    public static void visitIsRecordedWithoutTheEvent(GameTestHelper helper) {
+    public static void arrivalIsRecorded(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setData(ModRegistries.PROGRESS, PlayerProgress.EMPTY); // forget the login visit
-        ResourceLocation here = helper.getLevel().dimension().location();
-        // Test players aren't ticked by the server (no real connection): tick this one like a connection would.
-        for (int i = 0; i < 20; i++) player.doTick();
-        check(helper, PlayerProgress.visited(player).contains(here), "the player's dimension was not recorded");
+        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+        if (nether == null) throw new GameTestAssertException("no Nether");
+        player.changeDimension(new DimensionTransition(nether, new Vec3(0.5, 100, 0.5), Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING));
+        check(helper, player.level() == nether, "the test player did not reach the Nether");
+        check(helper, PlayerProgress.visited(player).contains(Level.NETHER.location()), "arriving in the Nether was not recorded");
+        player.discard();
         helper.succeed();
     }
 

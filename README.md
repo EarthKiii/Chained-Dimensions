@@ -59,6 +59,18 @@ gradlew build              # jar in build/libs
 gradlew runGameTestServer  # in-game tests
 ```
 
+## Releasing
+
+1. Set `mod_version` in `gradle.properties` (for example `0.2.0`) and commit.
+2. Tag that commit with the same version and push the tag:
+
+   ```
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+GitHub Actions builds the jar, runs the game tests and publishes a release with the jar attached. A tag with a suffix, like `v0.2.0-beta.1`, makes a pre-release.
+
 ## License
 
 Chained Dimensions is licensed under the [GNU Lesser General Public License v3.0](COPYING.LESSER), which builds on the [GNU General Public License v3.0](COPYING). You can use it in modpacks, build mods on top of it, and redistribute it. If you publish a modified version of Chained Dimensions itself, keep it under the LGPL, publish its source, and credit the original.

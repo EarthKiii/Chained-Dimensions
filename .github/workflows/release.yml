@@ -1,0 +1,39 @@
+name: Release
+
+# Push a tag named after mod_version in gradle.properties (v0.1.0 for 0.1.0) to publish a release.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check the tag matches mod_version
+        run: |
+          version=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match mod_version=$version in gradle.properties"
+            exit 1
+          fi
+      - name: Build
+        run: ./gradlew build
+      - name: Game tests
+        run: ./gradlew runGameTestServer
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/libs/chained-dimensions-neoforge-*.jar
+          generate_release_notes: true
+          # A tag like v0.2.0-beta.1 makes a pre-release.
+          prerelease: ${{ contains(github.ref_name, '-') }}

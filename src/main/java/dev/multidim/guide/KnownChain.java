@@ -28,6 +28,15 @@ public final class KnownChain {
         KeyItem.revealAll = false;
     }
 
+    /** Whether {@code dimension} is a chained dimension (after the End), as far as this client knows. */
+    public static boolean isGated(ResourceLocation dimension) {
+        List<GuidePayload.Entry> chain = entries;
+        for (int i = 1; i < chain.size(); i++) {
+            if (chain.get(i).dimension().equals(dimension.toString())) return true;
+        }
+        return false;
+    }
+
     /** The server's lightAnywhere option: portals can be lit in any dimension. */
     public static boolean lightAnywhere() {
         return lightAnywhere;

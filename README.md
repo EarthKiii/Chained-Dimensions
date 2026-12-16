@@ -16,6 +16,10 @@ Multidim has no list of supported mods. It reads each dimension's creatures, loo
 - **Advancements.** The *Dimensional Chain* tab follows your progress through your world's chain.
 - **JEI and EMI.** When either is installed, it shows key recipes and portal info.
 
+## Compatibility
+
+- **Immersive Portals:** works alongside it. Its see-through portals keep working everywhere outside the chain. Any of them leading into a chained dimension (made with commands, datapacks or Dimension Stack) won't let anything through, so Multidim's portals stay the only way in.
+
 ## Configuration
 
 `config/multidim-common.toml`:

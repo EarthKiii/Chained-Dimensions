@@ -51,7 +51,7 @@ public class KeyItem extends SwordItem {
     public static final float DAMAGE_PER_TIER = 1.5F;
     public static final float SPEED_PER_TIER = 0.2F;
     /** A netherite sword's modifiers: 3 + the tier's 4 damage (8 shown), and -2.4 speed (1.6 shown). */
-    private static final float BASE_DAMAGE = 3.0F, BASE_SPEED = -2.4F;
+    static final float BASE_DAMAGE = 3.0F, BASE_SPEED = -2.4F;
     /** Netherite in all but durability, which is gold's. */
     public static final Tier TIER = new SimpleTier(BlockTags.INCORRECT_FOR_NETHERITE_TOOL, Tiers.GOLD.getUses(), Tiers.NETHERITE.getSpeed(),
             Tiers.NETHERITE.getAttackDamageBonus(), Tiers.NETHERITE.getEnchantmentValue(), () -> Ingredient.of(Items.NETHERITE_INGOT));
@@ -103,17 +103,24 @@ public class KeyItem extends SwordItem {
         if (shape.isEmpty()) {
             return fail(player, Component.translatable("message.chained_dimensions.key.no_frame", profile.frame().getName()));
         }
-        // Leads to the key's destination, or back to its own dimension when lit at the destination.
-        ResourceKey<Level> destination = here.equals(next.get()) ? source : next.get();
-        shape.get().fill(level, source, destination);
-        PortalTravel.linkSeeThrough((ServerLevel) level, shape.get()); // with Immersive Portals: see-through
-        level.playSound(null, inside, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, 0.8F);
-        level.playSound(null, inside, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
+        light((ServerLevel) level, inside, shape.get(), source, next.get());
         if (player != null) stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(ctx.getHand()));
         return InteractionResult.CONSUME;
     }
 
-    private static InteractionResult fail(Player player, Component message) {
+    /**
+     * Lights the portal of the link {@code source -> next} in {@code shape}: it leads to {@code next}, or back to
+     * {@code source} when lit in {@code next}.
+     */
+    static void light(ServerLevel level, BlockPos inside, FrameShape shape, ResourceKey<Level> source, ResourceKey<Level> next) {
+        ResourceKey<Level> destination = level.dimension().equals(next) ? source : next;
+        shape.fill(level, source, destination);
+        PortalTravel.linkSeeThrough(level, shape); // with Immersive Portals: see-through
+        level.playSound(null, inside, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, 0.8F);
+        level.playSound(null, inside, SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
+    }
+
+    static InteractionResult fail(Player player, Component message) {
         if (player != null) player.displayClientMessage(message, true);
         return InteractionResult.FAIL;
     }

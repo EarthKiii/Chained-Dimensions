@@ -1,5 +1,6 @@
 {
   "values": [
-    "chained_dimensions:key"
+    "chained_dimensions:key",
+    "chained_dimensions:master_key"
   ]
 }

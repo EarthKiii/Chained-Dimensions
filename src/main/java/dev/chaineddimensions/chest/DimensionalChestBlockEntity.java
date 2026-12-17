@@ -1,6 +1,7 @@
 package dev.chaineddimensions.chest;
 
 import dev.chaineddimensions.item.KeyItem;
+import dev.chaineddimensions.item.MasterKeyItem;
 import dev.chaineddimensions.registry.ModRegistries;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -89,6 +90,7 @@ public class DimensionalChestBlockEntity extends BaseContainerBlockEntity implem
 
     /** Whether {@code key} is this chest's dimension's key. */
     public boolean opensWith(ItemStack key) {
+        if (key.getItem() instanceof MasterKeyItem) return true;
         var data = key.get(ModRegistries.KEY_DATA.get());
         return key.getItem() instanceof KeyItem && data != null && data.source().equals(dimension().location());
     }

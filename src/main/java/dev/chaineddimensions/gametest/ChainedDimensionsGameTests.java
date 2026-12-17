@@ -1,5 +1,8 @@
 package dev.chaineddimensions.gametest;
 
+import dev.chaineddimensions.Config;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.InteractionResult;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.InteractionHand;
@@ -511,6 +514,68 @@ public final class ChainedDimensionsGameTests {
         }
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         helper.succeed();
+    }
+
+    /** The Master Key: a tier 1 key's stats, no wear, every chest, and any portal of the chain. */
+    @GameTest(template = EMPTY, timeoutTicks = 100)
+    public static void masterKeyOpensEverything(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ItemStack master = new ItemStack(ModRegistries.MASTER_KEY.get());
+        check(helper, Math.abs(modifier(master, Attributes.ATTACK_DAMAGE) - 8.5) < 1e-6
+                && Math.abs(modifier(master, Attributes.ATTACK_SPEED) - (-2.2)) < 1e-6, "the master key should fight like a tier 1 key");
+        check(helper, !master.isDamageableItem(), "the master key should never wear out");
+        check(helper, master.is(ItemTags.SWORDS), "the master key should be a sword");
+
+        // Every dimension's chest, even one without a key of its own.
+        BlockPos pos = helper.absolutePos(OPENING);
+        ServerPlayer player = FakePlayerFactory.getMinecraft(level);
+        for (ResourceKey<Level> dimension : List.of(Level.END, Level.NETHER)) {
+            level.setBlockAndUpdate(pos, ModRegistries.DIMENSIONAL_CHEST.get().defaultBlockState());
+            if (!(level.getBlockEntity(pos) instanceof DimensionalChestBlockEntity chest)) throw new GameTestAssertException("no chest");
+            chest.setDimension(dimension);
+            use(level, pos, player, master);
+            check(helper, !chest.isLocked(), "the master key did not open a chest of " + dimension.location());
+            chest.clearContent();
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        check(helper, master.getDamageValue() == 0, "opening chests wore the master key down");
+
+        // Not in the chain: nothing to light (unless lightAnywhere).
+        if (!Config.LIGHT_ANYWHERE.get()) {
+            check(helper, useOn(level, helper.absolutePos(OPENING.below()), master) == InteractionResult.FAIL, "the master key did something in the Overworld");
+        }
+
+        // In the End, a frame of the End's block opens the way to the next dimension.
+        ServerLevel end = level.getServer().getLevel(Level.END);
+        DimensionProfile profile = Chain.profile(Level.END);
+        if (end != null && profile != null && Chain.hasKey(Level.END)) {
+            Block frameBlock = profile.frame();
+            BlockPos base = new BlockPos(3200, 100, 3200); // the void, far from the islands
+            end.getChunk(base);
+            List<BlockPos> blocks = new ArrayList<>();
+            for (int dx = -1; dx <= 2; dx++) {
+                for (int dy = -1; dy <= 3; dy++) {
+                    BlockPos p = base.offset(dx, dy, 0);
+                    blocks.add(p);
+                    boolean edge = dx == -1 || dx == 2 || dy == -1 || dy == 3;
+                    end.setBlockAndUpdate(p, edge ? frameBlock.defaultBlockState() : Blocks.AIR.defaultBlockState());
+                }
+            }
+            InteractionResult result = useOn(end, base.below(), master);
+            boolean lit = end.getBlockEntity(base) instanceof PortalBlockEntity portal
+                    && Chain.next(Level.END).orElseThrow().equals(portal.destination());
+            for (BlockPos p : blocks) end.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+            check(helper, result == InteractionResult.CONSUME && lit, "the master key did not light the End's portal");
+            check(helper, master.getDamageValue() == 0, "lighting a portal wore the master key down");
+        }
+        helper.succeed();
+    }
+
+    /** Uses {@code stack} on the top face of {@code pos} in {@code level}, with no player. */
+    private static InteractionResult useOn(ServerLevel level, BlockPos pos, ItemStack stack) {
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        return stack.getItem().useOn(new UseOnContext(level, null, InteractionHand.MAIN_HAND, stack, hit) {});
     }
 
     /** Chests are structures: /locate finds them in a chain dimension with a key, and nowhere else. */

@@ -15,6 +15,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import dev.chaineddimensions.item.KeyData;
 import dev.chaineddimensions.item.KeyItem;
+import dev.chaineddimensions.item.MasterKeyItem;
 import dev.chaineddimensions.portal.PortalBlock;
 import dev.chaineddimensions.portal.PortalBlockEntity;
 import dev.chaineddimensions.recipe.KeyRecipe;
@@ -93,6 +94,9 @@ public final class ModRegistries {
 
     public static final DeferredItem<KeyItem> KEY = ITEMS.register("key", () -> new KeyItem(new Item.Properties()));
 
+    /** Creative only: no recipe. */
+    public static final DeferredItem<MasterKeyItem> MASTER_KEY = ITEMS.register("master_key", () -> new MasterKeyItem(new Item.Properties()));
+
     public static final DeferredItem<GuideItem> GUIDE = ITEMS.register("guide", () -> new GuideItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<KeyRecipe>> KEY_RECIPE =
@@ -125,6 +129,7 @@ public final class ModRegistries {
             .icon(() -> new ItemStack(GUIDE.get()))
             .displayItems((params, output) -> {
                 output.accept(GUIDE.get());
+                output.accept(MASTER_KEY.get());
                 KnownChain.keys().forEach(output::accept);
             })
             .build());

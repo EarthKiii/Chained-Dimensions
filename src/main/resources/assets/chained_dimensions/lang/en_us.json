@@ -3,7 +3,7 @@
   "item.chained_dimensions.key.of": "%s Key",
   "item.chained_dimensions.master_key": "Master Key",
   "tooltip.chained_dimensions.master_key": "Lights any portal of the chain and opens every Dimensional Chest",
-  "message.chained_dimensions.master_key.no_link": "No portal of the chain starts or ends in this dimension",
+  "message.chained_dimensions.master_key.no_link": "The chain has no portal to light",
   "tooltip.chained_dimensions.key.opens": "Opens the way to %s",
   "block.chained_dimensions.portal": "Dimensional Portal",
   "message.chained_dimensions.key.blank": "This key is not attuned to any dimension",

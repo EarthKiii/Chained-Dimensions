@@ -1,6 +1,5 @@
 package dev.chaineddimensions.gametest;
 
-import dev.chaineddimensions.Config;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -541,9 +540,13 @@ public final class ChainedDimensionsGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         check(helper, master.getDamageValue() == 0, "opening chests wore the master key down");
 
-        // Not in the chain: nothing to light (unless lightAnywhere).
-        if (!Config.LIGHT_ANYWHERE.get()) {
-            check(helper, useOn(level, helper.absolutePos(OPENING.below()), master) == InteractionResult.FAIL, "the master key did something in the Overworld");
+        // Outside the chain too: a frame of the End's block in the Overworld leads to the End's next dimension.
+        DimensionProfile endProfile = Chain.profile(Level.END);
+        if (endProfile != null && Chain.hasKey(Level.END)) {
+            frame(helper, endProfile.frame(), Direction.Axis.X, 2, 3, true);
+            InteractionResult result = useOn(level, helper.absolutePos(OPENING.below()), master);
+            check(helper, result == InteractionResult.CONSUME && level.getBlockEntity(helper.absolutePos(OPENING)) instanceof PortalBlockEntity portal
+                    && Chain.next(Level.END).orElseThrow().equals(portal.destination()), "the master key did not light a portal in the Overworld");
         }
 
         // In the End, a frame of the End's block opens the way to the next dimension.

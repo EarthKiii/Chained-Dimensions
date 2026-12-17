@@ -1,6 +1,5 @@
 package dev.chaineddimensions.item;
 
-import dev.chaineddimensions.Config;
 import dev.chaineddimensions.chain.Chain;
 import dev.chaineddimensions.portal.FrameShape;
 import dev.chaineddimensions.profile.DimensionProfile;
@@ -27,8 +26,8 @@ import net.minecraft.world.level.Level;
  * A creative-only key (no recipe) that lights any of the chain's portals and opens every dimensional chest. It fights
  * like a tier 1 key (the End's) and never wears out.
  * <p>
- * In a frame, it lights the portal whose frame block it is made of, choosing among the chain's links that start or end
- * in the current dimension (all links with the lightAnywhere option), the ones starting here first.
+ * In a frame, in any dimension, it lights the portal whose frame block it is made of: the chain's links that start in
+ * the current dimension are tried first, then those that end there, then all the others.
  */
 public class MasterKeyItem extends KeyItem {
     public MasterKeyItem(Properties properties) {
@@ -55,15 +54,15 @@ public class MasterKeyItem extends KeyItem {
         tooltip.add(Component.translatable("tooltip.chained_dimensions.master_key").withStyle(ChatFormatting.GRAY));
     }
 
-    /** The sources of the links this key may light in {@code here}: those starting here, then those ending here. */
-    public static List<ResourceKey<Level>> links(ResourceKey<Level> here, boolean anywhere) {
+    /** The sources of the chain's links, in the order this key tries them in {@code here}. */
+    public static List<ResourceKey<Level>> links(ResourceKey<Level> here) {
         List<ResourceKey<Level>> starting = new ArrayList<>(), ending = new ArrayList<>(), others = new ArrayList<>();
         for (ResourceKey<Level> source : Chain.order()) {
             Optional<ResourceKey<Level>> next = Chain.next(source);
             if (next.isEmpty()) continue;
             if (source.equals(here)) starting.add(source);
             else if (next.get().equals(here)) ending.add(source);
-            else if (anywhere) others.add(source);
+            else others.add(source);
         }
         starting.addAll(ending);
         starting.addAll(others);
@@ -75,7 +74,7 @@ public class MasterKeyItem extends KeyItem {
         Level level = ctx.getLevel();
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         BlockPos inside = ctx.getClickedPos().relative(ctx.getClickedFace());
-        List<ResourceKey<Level>> links = links(level.dimension(), Config.LIGHT_ANYWHERE.get());
+        List<ResourceKey<Level>> links = links(level.dimension());
         if (links.isEmpty()) return fail(ctx.getPlayer(), Component.translatable("message.chained_dimensions.master_key.no_link"));
 
         List<Component> frames = new ArrayList<>();

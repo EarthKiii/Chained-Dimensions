@@ -8,7 +8,7 @@ Chained Dimensions has no list of supported mods. It reads each dimension's crea
 
 ## How it works
 
-- **The chain.** After the End, the dimensions follow one another in an order drawn from the world seed. The same seed gives the same chain. The last dimension leads nowhere.
+- **The chain.** After the End, the dimensions follow one another in an order drawn from the world seed. The same seed (and mod list) gives the same chain. The last dimension leads nowhere.
 - **Keys.** Each key is crafted from two items of the current dimension's own mod: a creature drop (boss loot, or a mob drop of about 3% or less) and a rare chest item (found in about 3% of its chests).
 - **Keys are swords too.** A key fights like a netherite sword, plus 1.5 attack damage and 0.2 attack speed for each step along the chain: the End's key is the weakest, the last one the strongest. It takes sword enchantments and survives lava, but it is fragile and has low durability, and each hit, each portal lit and each chest opened uses 1. Netherite ingots repair it.
 - **Master Key.** A creative-only key, with no recipe, for building and testing. It lights any of the chain's portals, in any dimension: in a frame, it opens the way whose frame block was used, preferring the portals that start or end in the current dimension. It opens every Dimensional Chest, fights like the End's key, and never wears out.

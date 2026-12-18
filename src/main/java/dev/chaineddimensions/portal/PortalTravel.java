@@ -17,6 +17,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -200,7 +201,11 @@ public final class PortalTravel {
                 : new Vec3(p.getX() + 0.5, p.getY(), p.getZ() + half);
     }
 
-    /** Builds a portal of the given opening size in a frame of {@code frame}, on open ground near {@code approx} or on a platform. */
+    /**
+     * Builds a portal of the given opening size in a frame of {@code frame} near {@code approx}: on the nearest open
+     * ground under the sky (in a dimension without a ceiling), else in the open spot nearest to {@code approx} (a cave,
+     * under a ceiling), else on a platform.
+     */
     private static FrameShape createPortal(ServerLevel level, BlockPos approx, Direction.Axis axis, int width, int height, Block frame, ResourceKey<Level> link, ResourceKey<Level> back) {
         Direction right = FrameShape.rightOf(axis);
         Direction side = right.getClockWise();
@@ -209,14 +214,28 @@ public final class PortalTravel {
         int bottom = level.getMinBuildHeight() + 2;
 
         BlockPos base = null;
-        search:
-        for (int[] o : BUILD_OFFSETS) {
-            int x = approx.getX() + o[0], z = approx.getZ() + o[1];
-            for (int y = top; y >= bottom; y--) {
-                BlockPos candidate = new BlockPos(x, y, z);
-                if (border.isWithinBounds(candidate) && fits(level, candidate, right, side, width, height)) {
+        if (!level.dimensionType().hasCeiling()) {
+            for (int[] o : BUILD_OFFSETS) { // nearest first
+                int x = approx.getX() + o[0], z = approx.getZ() + o[1];
+                BlockPos candidate = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+                if (candidate.getY() >= bottom && candidate.getY() <= top && border.isWithinBounds(candidate)
+                        && fits(level, candidate, right, side, width, height)) {
                     base = candidate;
-                    break search;
+                    break;
+                }
+            }
+        }
+        if (base == null) {
+            long best = Long.MAX_VALUE;
+            for (int[] o : BUILD_OFFSETS) {
+                int x = approx.getX() + o[0], z = approx.getZ() + o[1];
+                for (int y = top; y >= bottom; y--) {
+                    BlockPos candidate = new BlockPos(x, y, z);
+                    long d = (long) o[0] * o[0] + (long) o[1] * o[1] + (long) (y - approx.getY()) * (y - approx.getY());
+                    if (d < best && border.isWithinBounds(candidate) && fits(level, candidate, right, side, width, height)) {
+                        best = d;
+                        base = candidate;
+                    }
                 }
             }
         }

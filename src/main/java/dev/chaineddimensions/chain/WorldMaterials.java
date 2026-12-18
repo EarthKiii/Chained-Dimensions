@@ -64,7 +64,7 @@ public class WorldMaterials extends SavedData {
             if (p == null || pool == null || !stillValid(p, pool, key.location())) continue;
             if (usedFrames.contains(p.frame) || usedItems.contains(p.creature.item()) || usedItems.contains(p.loot.item())) continue;
             // Same items, but take source and chance from the current pools (they may have been edited).
-            Pick fresh = new Pick(current(pool.creatureDrops(), p.creature), current(pool.rareLoot(), p.loot), p.frame);
+            Pick fresh = new Pick(current(pool, p.creature), current(pool, p.loot), p.frame);
             if (!fresh.equals(p)) {
                 picks.put(key.location(), fresh);
                 setDirty();
@@ -82,8 +82,17 @@ public class WorldMaterials extends SavedData {
             Pick p = kept.get(key.location());
             if (p == null && pool != null) {
                 ResourceLocation frame = choose(pool.frameBlocks(), id -> !usedFrames.contains(id), random, fixed);
-                Candidate creature = choose(ownMod(pool.creatureDrops(), key.location()), c -> !usedItems.contains(c.item()), random, fixed);
-                Candidate loot = choose(ownMod(pool.rareLoot(), key.location()), c -> !usedItems.contains(c.item()) && (creature == null || !c.item().equals(creature.item())), random, fixed);
+                List<Candidate> drops = ownMod(pool.creatureDrops(), key.location()), chests = ownMod(pool.rareLoot(), key.location());
+                Candidate creature = choose(drops, c -> !usedItems.contains(c.item()), random, fixed);
+                Candidate first = creature;
+                Candidate loot = choose(chests, c -> !usedItems.contains(c.item()) && (first == null || !c.item().equals(first.item())), random, fixed);
+                // Without one of the two kinds, the key is made of two items of the other.
+                if (creature == null && loot != null) {
+                    Candidate second = loot;
+                    creature = choose(chests, c -> !usedItems.contains(c.item()) && !c.item().equals(second.item()), random, fixed);
+                } else if (loot == null && creature != null) {
+                    loot = choose(drops, c -> !usedItems.contains(c.item()) && !c.item().equals(first.item()), random, fixed);
+                }
                 if (frame != null && creature != null && loot != null) {
                     p = new Pick(creature, loot, frame);
                     usedFrames.add(frame);
@@ -109,9 +118,26 @@ public class WorldMaterials extends SavedData {
     }
 
     private static boolean stillValid(Pick p, MaterialPools pool, ResourceLocation dimension) {
-        return pool.frameBlocks().contains(p.frame)
-                && ownMod(pool.creatureDrops(), dimension).stream().anyMatch(c -> c.item().equals(p.creature.item()))
-                && ownMod(pool.rareLoot(), dimension).stream().anyMatch(c -> c.item().equals(p.loot.item()));
+        return pool.frameBlocks().contains(p.frame) && !p.creature.item().equals(p.loot.item())
+                && offered(p.creature, pool, dimension) && offered(p.loot, pool, dimension);
+    }
+
+    /** Whether the dimension still offers this item, as a creature drop or a chest item (keys may use two of one kind). */
+    private static boolean offered(Candidate c, MaterialPools pool, ResourceLocation dimension) {
+        return ownMod(pool.creatureDrops(), dimension).stream().anyMatch(o -> o.item().equals(c.item()))
+                || ownMod(pool.rareLoot(), dimension).stream().anyMatch(o -> o.item().equals(c.item()));
+    }
+
+    /**
+     * Whether a key can be made in this dimension: it has a frame block, and two different items, a creature drop and a
+     * chest item, or two of either kind.
+     */
+    public static boolean canMakeKey(MaterialPools pool, ResourceLocation dimension) {
+        if (pool.frameBlocks().isEmpty()) return false;
+        Set<ResourceLocation> items = new HashSet<>();
+        ownMod(pool.creatureDrops(), dimension).forEach(c -> items.add(c.item()));
+        ownMod(pool.rareLoot(), dimension).forEach(c -> items.add(c.item()));
+        return items.size() >= 2;
     }
 
     /**
@@ -123,9 +149,10 @@ public class WorldMaterials extends SavedData {
         return own.isEmpty() ? candidates : own;
     }
 
-    /** The pool's entry for the picked item (its source and chance may have been edited), else the pick itself. */
-    private static Candidate current(List<Candidate> pool, Candidate picked) {
-        return pool.stream().filter(c -> c.item().equals(picked.item())).findFirst().orElse(picked);
+    /** The pools' entry for the picked item (its source and chance may have been edited), else the pick itself. */
+    private static Candidate current(MaterialPools pool, Candidate picked) {
+        return java.util.stream.Stream.concat(pool.creatureDrops().stream(), pool.rareLoot().stream())
+                .filter(c -> c.item().equals(picked.item())).findFirst().orElse(picked);
     }
 
     @Nullable

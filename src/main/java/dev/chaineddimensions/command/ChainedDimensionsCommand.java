@@ -58,12 +58,16 @@ public final class ChainedDimensionsCommand {
             DimensionProfile p = Chain.profile(key);
             String line = (i + 1) + ". " + key.location();
             if (i + 1 < order.size()) {
-                line += p == null ? "  [no materials]" : "  creature=" + p.creatureDrop() + "  loot=" + p.rareLoot() + "  frame=" + p.frameBlock();
+                line += p == null ? "  [no materials]" : "  key=" + p.creatureDrop() + " + " + p.rareLoot() + "  frame=" + p.frameBlock();
             } else {
                 line += "  (last)";
             }
             ChatFormatting color = i + 1 < order.size() && (p == null || !p.isComplete()) ? ChatFormatting.RED : ChatFormatting.WHITE;
             src.sendSystemMessage(Component.literal(line).withStyle(color));
+        }
+        if (!Chain.excluded().isEmpty()) {
+            src.sendSystemMessage(Component.literal("Left out (no key can be made there): "
+                    + Chain.excluded().stream().map(Object::toString).collect(java.util.stream.Collectors.joining(", "))).withStyle(ChatFormatting.GRAY));
         }
         src.sendSystemMessage(Component.literal("Materials file: " + PoolStore.file()).withStyle(ChatFormatting.GRAY));
         return order.size();

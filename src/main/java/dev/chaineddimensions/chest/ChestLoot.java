@@ -21,7 +21,8 @@ import net.minecraft.world.level.Level;
 /**
  * A dimensional chest's contents: the dimension's best loot, from the same candidates as its key's ingredients (its own
  * mod's items): 2 or 3 rare creature drops and 2 or 3 rare chest items, in random slots. The two items its key is made
- * from are left out; if its own mod has nothing else, the rest of the dimension's candidates are used.
+ * from are left out; if its own mod has nothing else, the rest of the dimension's candidates are used. A dimension
+ * without one of the two kinds gives both shares from the other.
  */
 public final class ChestLoot {
     public static final int MIN_EACH = 2, MAX_EACH = 3;
@@ -33,8 +34,13 @@ public final class ChestLoot {
         Set<Item> recipe = new HashSet<>();
         if (profile != null) recipe.addAll(List.of(profile.creatureItem(), profile.lootItem()));
         List<ItemStack> loot = new ArrayList<>();
-        loot.addAll(pick(choices(pools.creatureDrops(), dimension, recipe), random));
-        loot.addAll(pick(choices(pools.rareLoot(), dimension, recipe), random));
+        List<Item> drops = choices(pools.creatureDrops(), dimension, recipe), chests = choices(pools.rareLoot(), dimension, recipe);
+        if (drops.isEmpty() || chests.isEmpty()) {
+            loot.addAll(pick(drops.isEmpty() ? chests : drops, share(random) + share(random), random));
+        } else {
+            loot.addAll(pick(drops, share(random), random));
+            loot.addAll(pick(chests, share(random), random));
+        }
 
         List<Integer> free = new ArrayList<>();
         for (int i = 0; i < slots.size(); i++) {
@@ -61,11 +67,15 @@ public final class ChestLoot {
         return items;
     }
 
-    /** 2 or 3 of the items, different ones while there are enough. */
-    private static List<ItemStack> pick(List<Item> items, RandomSource random) {
+    /** How many items one kind gives: 2 or 3. */
+    private static int share(RandomSource random) {
+        return MIN_EACH + random.nextInt(MAX_EACH - MIN_EACH + 1);
+    }
+
+    /** {@code count} of the items, different ones while there are enough. */
+    private static List<ItemStack> pick(List<Item> items, int count, RandomSource random) {
         List<ItemStack> picked = new ArrayList<>();
         if (items.isEmpty()) return picked;
-        int count = MIN_EACH + random.nextInt(MAX_EACH - MIN_EACH + 1);
         List<Item> bag = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             if (bag.isEmpty()) bag.addAll(items);

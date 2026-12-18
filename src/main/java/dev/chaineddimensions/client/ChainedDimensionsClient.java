@@ -22,11 +22,11 @@ import dev.chaineddimensions.portal.PortalColors;
 public final class ChainedDimensionsClient {
     @SubscribeEvent
     public static void itemColors(RegisterColorHandlersEvent.Item event) {
-        // Layer 0 (bow) takes the creature drop's colour, layer 1 (blade) the rare loot's.
+        // Layer 0 (blade, at the back) takes the second ingredient's colour (the rare loot), layer 1 (guard) the first's.
         event.register((stack, tintIndex) -> {
             KeyData data = stack.get(ModRegistries.KEY_DATA.get());
             if (data == null || tintIndex > 1) return 0xFFFFFFFF;
-            var id = tintIndex == 0 ? data.creatureItem() : data.lootItem();
+            var id = tintIndex == 0 ? data.lootItem() : data.creatureItem();
             return 0xFF000000 | DominantColors.of(BuiltInRegistries.ITEM.get(id));
         }, ModRegistries.KEY.get());
     }

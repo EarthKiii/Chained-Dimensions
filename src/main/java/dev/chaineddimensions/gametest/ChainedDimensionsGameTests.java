@@ -1,5 +1,6 @@
 package dev.chaineddimensions.gametest;
 
+import java.util.Map;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -488,14 +489,12 @@ public final class ChainedDimensionsGameTests {
         DimensionProfile profile = Chain.profile(Level.END);
         if (pools != null && profile != null) {
             List<Item> recipe = List.of(profile.creatureItem(), profile.lootItem());
-            // Each list gives 2 or 3 items, or none when its only items are the key's ingredients.
-            int expectedMin = 0, expectedMax = 0;
+            // Each kind gives 2 or 3 items; a kind with nothing but the key's ingredients leaves its share to the other.
+            boolean any = false;
             for (List<Candidate> pool : List.of(pools.creatureDrops(), pools.rareLoot())) {
-                if (pool.stream().anyMatch(c -> !recipe.contains(BuiltInRegistries.ITEM.get(c.item())))) {
-                    expectedMin += ChestLoot.MIN_EACH;
-                    expectedMax += ChestLoot.MAX_EACH;
-                }
+                any |= pool.stream().anyMatch(c -> !recipe.contains(BuiltInRegistries.ITEM.get(c.item())));
             }
+            int expectedMin = any ? 2 * ChestLoot.MIN_EACH : 0, expectedMax = any ? 2 * ChestLoot.MAX_EACH : 0;
             List<ResourceLocation> all = new ArrayList<>();
             pools.creatureDrops().forEach(c -> all.add(c.item()));
             pools.rareLoot().forEach(c -> all.add(c.item()));
@@ -512,6 +511,31 @@ public final class ChainedDimensionsGameTests {
                     "the chest holds " + total + " items, expected " + expectedMin + " to " + expectedMax);
         }
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.succeed();
+    }
+
+    /**
+     * A dimension without creatures (or without chests) makes its key of two items of the other kind; one with fewer
+     * than two items, or no frame block, can't make a key and is left out of the chain.
+     */
+    @GameTest(template = EMPTY)
+    public static void keysFallBackOnTwoOfAKind(GameTestHelper helper) {
+        ResourceLocation dim = ResourceLocation.fromNamespaceAndPath("testplanet", "moon");
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, dim);
+        List<ResourceLocation> frames = List.of(BuiltInRegistries.BLOCK.getKey(Blocks.END_STONE));
+        List<Candidate> chests = List.of(new Candidate(BuiltInRegistries.ITEM.getKey(Items.DIAMOND), "testplanet:chests/base", 0.02),
+                new Candidate(BuiltInRegistries.ITEM.getKey(Items.EMERALD), "testplanet:chests/base", 0.02));
+        List<Candidate> one = List.of(chests.get(0));
+
+        MaterialPools noCreatures = new MaterialPools(dim, List.of(), chests, frames);
+        check(helper, WorldMaterials.canMakeKey(noCreatures, dim), "two chest items should make a key");
+        check(helper, WorldMaterials.canMakeKey(new MaterialPools(dim, chests, List.of(), frames), dim), "two creature drops should make a key");
+        check(helper, !WorldMaterials.canMakeKey(new MaterialPools(dim, List.of(), one, frames), dim), "a single item can't make a key");
+        check(helper, !WorldMaterials.canMakeKey(new MaterialPools(dim, List.of(), chests, List.of()), dim), "no frame block, no key");
+
+        DimensionProfile p = new WorldMaterials().draw(List.of(key), Map.of(key, noCreatures), 42L, false).get(key);
+        check(helper, p != null && p.isComplete(), "no key drawn from two chest items: " + p);
+        check(helper, Set.of(p.creatureItem(), p.lootItem()).equals(Set.of(Items.DIAMOND, Items.EMERALD)), "the key should take both chest items: " + p);
         helper.succeed();
     }
 

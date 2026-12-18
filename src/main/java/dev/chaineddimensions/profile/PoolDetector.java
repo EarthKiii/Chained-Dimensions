@@ -11,6 +11,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import javax.annotation.Nullable;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -86,7 +88,7 @@ final class PoolDetector {
     }
 
     List<Candidate> rareLoot(ServerLevel level) {
-        return detectRareLoot(level, namespace(level), isEnd(level) ? END_CHEST_TABLES : chestTables(namespace(level)));
+        return detectRareLoot(level, namespace(level), isEnd(level) ? END_CHEST_TABLES : narrow(chestTables(namespace(level)), ResourceLocation::getPath, ownName(level)));
     }
 
     List<ResourceLocation> frameBlocks(ServerLevel level) {
@@ -108,6 +110,24 @@ final class PoolDetector {
         return level.dimension().location().getNamespace();
     }
 
+    /**
+     * The dimension's own name ("moon" for ad_astra:moon) when its mod has several dimensions, to tell their candidates
+     * apart; null for a mod with a single dimension.
+     */
+    @Nullable
+    private String ownName(ServerLevel level) {
+        ResourceLocation id = level.dimension().location();
+        long siblings = server.levelKeys().stream().filter(k -> k.location().getNamespace().equals(id.getNamespace())).count();
+        return siblings > 1 ? id.getPath() : null;
+    }
+
+    /** The entries whose path mentions {@code name}, if there are any; else all of them. */
+    private static <T> List<T> narrow(List<T> all, Function<T, String> path, @Nullable String name) {
+        if (name == null) return all;
+        List<T> named = all.stream().filter(t -> path.apply(t).contains(name)).toList();
+        return named.isEmpty() ? all : named;
+    }
+
     // ---------------------------------------------------------------- frame blocks
 
     private List<ResourceLocation> detectFrames(ServerLevel level, String ns) {
@@ -119,10 +139,12 @@ final class PoolDetector {
             if (id.getNamespace().equals(ns) && isFrameCandidate(level, base)) frames.add(id);
         }
         // 2. Natural-looking blocks of the mod (crafted-looking ones only if nothing else qualifies).
-        List<Map.Entry<ResourceLocation, Block>> blocks = BuiltInRegistries.BLOCK.entrySet().stream()
+        // (For a mod with several dimensions, the blocks named after this one, if there are any.)
+        List<Map.Entry<ResourceLocation, Block>> blocks = narrow(BuiltInRegistries.BLOCK.entrySet().stream()
                 .filter(e -> e.getKey().location().getNamespace().equals(ns))
                 .map(e -> Map.entry(e.getKey().location(), e.getValue()))
                 .filter(e -> !frames.contains(e.getKey()))
+                .toList(), e -> e.getKey().getPath(), ownName(level)).stream()
                 .sorted(Comparator.<Map.Entry<ResourceLocation, Block>>comparingInt(e -> -naturalScore(e.getKey().getPath()))
                         .thenComparing(e -> e.getKey().toString()))
                 .toList();

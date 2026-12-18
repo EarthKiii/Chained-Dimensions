@@ -219,7 +219,7 @@ public class GuideScreen extends Screen {
             key.set(ModRegistries.KEY_DATA.get(), new KeyData(from.dimensionId(), to.dimensionId(), from.creature().itemId(), from.loot().itemId(),
                     KnownChain.tier(from.dimensionId())));
         }
-        Component creatureHint = hint(from.creature(), false), lootHint = hint(from.loot(), true);
+        Component creatureHint = hint(from.creature()), lootHint = hint(from.loot());
 
         // Recipe row, centred: [creature] + [loot] = [key]
         int rowW = 16 + 10 + 16 + 10 + 16;
@@ -334,7 +334,10 @@ public class GuideScreen extends Screen {
      * "In Hedge Maze chests (~3% of them)" for a loot table id, or the text as is.
      */
     @Nullable
-    private static Component hint(GuidePayload.Material m, boolean loot) {
+    /** Where to find an ingredient: a creature (its source is an entity) or chests (a loot table): keys may use two of a kind. */
+    private static Component hint(GuidePayload.Material m) {
+        ResourceLocation sourceId = ResourceLocation.tryParse(m.source() == null ? "" : m.source());
+        boolean loot = sourceId == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(sourceId);
         Component where = source(m.source(), loot);
         Component chance = m.chance() <= 0 ? null
                 : Component.translatable(loot ? "guide.chained_dimensions.chance.chest" : "guide.chained_dimensions.chance.kill", percent(m.chance()));

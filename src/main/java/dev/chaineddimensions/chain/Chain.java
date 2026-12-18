@@ -40,34 +40,70 @@ public final class Chain {
     private static volatile Map<ResourceKey<Level>, MaterialPools> pools = Map.of();
     /** Each level by its chunk generator: world generation only knows the generator, not the dimension. */
     private static volatile Map<ChunkGenerator, ServerLevel> generators = Map.of();
+    /** Modded dimensions left out of the chain because no key can be made there. */
+    private static volatile List<ResourceLocation> excluded = List.of();
 
     public static void init(MinecraftServer server) {
         Set<ResourceLocation> blacklist = Config.DIMENSION_BLACKLIST.get().stream()
                 .map(ResourceLocation::tryParse).filter(id -> id != null).collect(Collectors.toSet());
-        List<ResourceLocation> modded = server.levelKeys().stream()
+        List<ResourceLocation> modded = new ArrayList<>(server.levelKeys().stream()
                 .filter(k -> !isVanilla(k))
                 .map(ResourceKey::location)
                 .filter(id -> !blacklist.contains(id))
                 .sorted()
-                .toList();
+                .toList());
+
+        Map<ChunkGenerator, ServerLevel> byGenerator = new IdentityHashMap<>();
+        server.getAllLevels().forEach(level -> byGenerator.put(level.getChunkSource().getGenerator(), level));
+        generators = Collections.unmodifiableMap(byGenerator);
+
+        // Candidates are shared by the modpack; each world draws its own materials from them and keeps them.
+        List<ResourceKey<Level>> all = new ArrayList<>();
+        all.add(Level.END);
+        modded.forEach(id -> all.add(ResourceKey.create(Registries.DIMENSION, id)));
+        Map<ResourceKey<Level>, MaterialPools> allPools = PoolStore.loadAndComplete(server, all);
+
+        // A dimension whose key can't be made (no frame block, or fewer than two items to make it from) is left out of
+        // the chain: its own ways in keep working.
+        List<ResourceLocation> left = new ArrayList<>();
+        for (ResourceLocation id : List.copyOf(modded)) {
+            MaterialPools p = allPools.get(ResourceKey.create(Registries.DIMENSION, id));
+            if (p == null || !WorldMaterials.canMakeKey(p, id)) {
+                modded.remove(id);
+                left.add(id);
+            }
+        }
 
         // Order and materials come from the world seed (same seed, same chain), and are saved with the world.
         long seed = server.getWorldData().worldGenOptions().seed();
         ChainData data = ChainData.get(server);
-        List<ResourceLocation> saved = data.update(modded, seed);
-
-        List<ResourceKey<Level>> live = new ArrayList<>();
-        live.add(Level.END);
-        for (ResourceLocation id : saved) {
-            if (modded.contains(id)) live.add(ResourceKey.create(Registries.DIMENSION, id));
+        WorldMaterials materials = WorldMaterials.get(server);
+        while (true) {
+            List<ResourceLocation> saved = data.update(modded, seed);
+            List<ResourceKey<Level>> live = new ArrayList<>();
+            live.add(Level.END);
+            for (ResourceLocation id : saved) {
+                if (modded.contains(id)) live.add(ResourceKey.create(Registries.DIMENSION, id));
+            }
+            Map<ResourceKey<Level>, MaterialPools> livePools = new LinkedHashMap<>();
+            live.forEach(k -> { if (allPools.containsKey(k)) livePools.put(k, allPools.get(k)); });
+            Map<ResourceKey<Level>, DimensionProfile> drawn = materials.draw(live, livePools, seed, Config.FIXED_MATERIALS.get());
+            // Items can run out when other dimensions took them: leave those out too, and draw again.
+            List<ResourceLocation> short_ = live.stream().filter(k -> !isVanilla(k))
+                    .filter(k -> drawn.get(k) == null || !drawn.get(k).isComplete()).map(ResourceKey::location).toList();
+            if (short_.isEmpty()) {
+                order = List.copyOf(live);
+                pools = Map.copyOf(livePools);
+                profiles = drawn;
+                break;
+            }
+            modded.removeAll(short_);
+            left.addAll(short_);
         }
-        order = List.copyOf(live);
-        Map<ChunkGenerator, ServerLevel> byGenerator = new IdentityHashMap<>();
-        server.getAllLevels().forEach(level -> byGenerator.put(level.getChunkSource().getGenerator(), level));
-        generators = Collections.unmodifiableMap(byGenerator);
-        // Candidates are shared by the modpack; each world draws its own materials from them and keeps them.
-        pools = Map.copyOf(PoolStore.loadAndComplete(server, order));
-        profiles = WorldMaterials.get(server).draw(order, pools, seed, Config.FIXED_MATERIALS.get());
+        excluded = List.copyOf(left);
+        if (!left.isEmpty()) {
+            ChainedDimensions.LOGGER.info("Left out of the chain (no key can be made there, so its own ways in still work): {}", left);
+        }
         // Write order and materials right away: a crash before the first autosave would draw them again.
         server.overworld().getDataStorage().save();
         SealedPortals.rebuild(server);
@@ -91,12 +127,18 @@ public final class Chain {
         profiles = Map.of();
         pools = Map.of();
         generators = Map.of();
+        excluded = List.of();
         SealedPortals.clear();
         Refunds.clear();
     }
 
     public static boolean isVanilla(ResourceKey<Level> key) {
         return key == Level.OVERWORLD || key == Level.NETHER || key == Level.END;
+    }
+
+    /** Modded dimensions left out of the chain because no key can be made there. */
+    public static List<ResourceLocation> excluded() {
+        return excluded;
     }
 
     public static List<ResourceKey<Level>> order() {

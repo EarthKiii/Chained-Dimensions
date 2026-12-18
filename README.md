@@ -9,10 +9,10 @@ Chained Dimensions has no list of supported mods. It reads each dimension's crea
 ## How it works
 
 - **The chain.** After the End, the dimensions follow one another in an order drawn from the world seed. The same seed gives the same chain. The last dimension leads nowhere.
-- **Keys.** Each key is crafted from two items of the current dimension's own mod: a creature drop (boss loot, or a mob drop of about 3% or less) and a rare chest item (found in about 3% of its chests). The key takes on the colours of both and is named after its dimension, like *End Key*. Its tooltip names the dimension it opens once you have been to the key's own dimension; until then it reads *???*, so a list of keys doesn't give the chain away.
+- **Keys.** Each key is crafted from two items of the current dimension's own mod: a creature drop (boss loot, or a mob drop of about 3% or less) and a rare chest item (found in about 3% of its chests). A dimension with no creatures (or no chests) makes its key from two items of the other kind. A dimension where no key can be made at all (fewer than two items, or no block to build a frame from) is left out of the chain, and its own ways in keep working. The key takes on the colours of both and is named after its dimension, like *End Key*. Its tooltip names the dimension it opens once you have been to the key's own dimension; until then it reads *???*, so a list of keys doesn't give the chain away.
 - **Keys are swords too.** A key fights like a netherite sword, plus 1.5 attack damage and 0.2 attack speed for each step along the chain: the End's key is the weakest, the last one the strongest. It takes sword enchantments and survives lava, but it is fragile: like a golden sword it has 32 durability, and each hit, each portal lit and each chest opened uses 1. Netherite ingots repair it.
 - **Master Key.** A creative-only key, with no recipe, for building and testing. It lights any of the chain's portals, in any dimension: in a frame, it opens the way whose frame block was used, preferring the portals that start or end in the current dimension. It opens every Dimensional Chest, fights like the End's key, and never wears out.
-- **Portals.** Build a frame from the dimension's chosen block, the way you would a Nether portal, and use the key inside it. The portal shimmers in the key's two colours and works both ways. The portal on the other side matches yours in size. If one side gets broken, going through the other side repairs and relights it where it stood.
+- **Portals.** Build a frame from the dimension's chosen block, the way you would a Nether portal, and use the key inside it. The portal shimmers in the key's two colours and works both ways. The portal on the other side matches yours in size, and stands on the nearest open ground under the sky (in a dimension with a roof, like the Nether, in the open space nearest to where you came from). If one side gets broken, going through the other side repairs and relights it where it stood.
 - **Dimensional Chests.** Every chained dimension that has a key hides locked chests, about one per 8×8 chunks, on the surface or in caves, laid out differently in each dimension. They are structures, so `/locate structure chained_dimensions:dimensional_chest` finds them. Only that dimension's key opens them, and a chest can't be broken or blown up while locked. Opening it fills it with that dimension's best loot: 2 to 3 rare creature drops and 2 to 3 rare chest items, picked from the same candidates as the key's ingredients, but never the key's two ingredients themselves. Its trim and latch take the key's creature colour, the rest its loot colour. Chests appear only in chunks generated after the mod is installed. A datapack can change how many there are: the structure set `chained_dimensions:dimensional_chests` offers a candidate chunk in every 4×4, and the structure's `chance` (0.25) is the share of them each dimension keeps.
 - **No shortcuts.** Other mods' portals into chained dimensions are sealed and won't light. Whatever you spend trying is given back.
 - **The Dimensional Atlas.** Every player gets one on joining. It shows the chain, each key's recipe with drop chances and where to look, and each portal's frame. Dimensions are revealed as you reach them.
@@ -40,13 +40,13 @@ Chained Dimensions has no list of supported mods. It reads each dimension's crea
 | `creativeBypass` | true | Let players in creative or spectator mode enter chained dimensions with commands (`/tp`, `/execute in`). |
 | `giveGuideOnJoin` | true | Give each player an Atlas on their first join. |
 
-The candidate materials of each dimension are written to `config/chained_dimensions/dimensions.json` the first time it is detected. Edit that file to change them.
+The candidate materials of each dimension are written to `config/chained_dimensions/dimensions.json` the first time it is detected. Edit that file to change them, or remove a dimension's entry to detect it again. When a mod adds several dimensions (like Ad Astra's planets), each one gets the chest loot and blocks named after it, so they don't all share the same candidates.
 
 ## Commands
 
 All commands need operator permission (level 2).
 
-- `/chained_dimensions chain`: show this world's chain and materials.
+- `/chained_dimensions chain`: show this world's chain and materials, and the dimensions left out of it.
 - `/chained_dimensions reload`: reload the candidates from `dimensions.json`.
 - `/chained_dimensions reroll`: draw this world's materials again.
 - `/chained_dimensions key <dimension>`: give the key that leads out of a dimension.
